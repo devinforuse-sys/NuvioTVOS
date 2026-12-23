@@ -5410,6 +5410,8 @@ struct TvDetailsContent: View {
     private var trailerPlayer: AVPlayer? { trailerPlayerHolder.player }
     /// The trailer paused because Details scrolled down (see `updateTrailerParkingForScroll`).
     @State private var isTrailerParkedForScroll = false
+    @State private var isTrailerPausedByUser = false
+    @State private var isShowingFullSynopsis = false
     @State private var isTrailerPlaying = false
     @State private var isTrailerRenderReady = false
     @State private var trailerCaptions: [NuvioSubtitle] = []
@@ -5650,7 +5652,25 @@ struct TvDetailsContent: View {
         isTrailerPlaying = false
         isTrailerRenderReady = false
         isTrailerParkedForScroll = false
+        isTrailerPausedByUser = false
         trailerPlayerHolder.detachAndReleasePlayer()
+    }
+
+    private func toggleTrailerPause() {
+        guard trailerPlayer != nil else { return }
+        isTrailerPausedByUser.toggle()
+        if isTrailerPausedByUser {
+            trailerPlayerHolder.pause()
+        } else if isTrailerPlaying, !isFullscreenTrailerPresented, !isTrailerParkedForScroll {
+            trailerPlayerHolder.play()
+        }
+    }
+
+    private func toggleTrailerMute() {
+        trailerSound.toggle()
+        if trailerPlayer != nil {
+            trailerPlayerHolder.setSoundEnabled(trailerSound, activateAudioSession: trailerSound)
+        }
     }
 
     private func updateTrailerParkingForScroll() {
@@ -5662,7 +5682,7 @@ struct TvDetailsContent: View {
         guard trailerPlayer != nil else { return }
         if shouldPark {
             trailerPlayerHolder.pause()
-        } else if isTrailerPlaying, !isFullscreenTrailerPresented {
+        } else if isTrailerPlaying, !isFullscreenTrailerPresented, !isTrailerPausedByUser {
             trailerPlayerHolder.play()
         }
     }
@@ -6417,11 +6437,9 @@ struct TvDetailsContent: View {
                             .id(TvDetailsScrollID.topSection)
 
                             VStack(alignment: .leading, spacing: 0) {
-                                HStack(alignment: .bottom, spacing: 56) {
-                                    VStack(alignment: .leading, spacing: 32) {
-                                        Spacer(minLength: 0)
-
-                                        TvDetailsLogo(meta: meta)
+                                HStack(alignment: .top, spacing: 48) {
+                                    VStack(alignment: .leading, spacing: 14) {
+                                        TvDetailsLogo(meta: meta, alignment: .leading, width: 460, height: 112)
 
                                         if showsActionsBelowInfo {
                                             TvDetailsSummary(
@@ -6429,10 +6447,12 @@ struct TvDetailsContent: View {
                                                 creators: DetailsCreditLine.creators(in: uiState.people),
                                                 simkl: uiState.simklRatings,
                                                 isBackgroundTrailerPlaying: isTrailerPlaying && isTrailerRenderReady,
-                                                isSynopsisFocused: false
+                                                isSynopsisFocused: false,
+                                                onMoreSynopsis: { isShowingFullSynopsis = true }
                                             )
 
                                             actionRowView(meta: meta, playTarget: playTarget, episodes: episodes)
+                                                .padding(.top, 2)
                                         } else {
                                             actionRowView(meta: meta, playTarget: playTarget, episodes: episodes)
 
@@ -6441,12 +6461,13 @@ struct TvDetailsContent: View {
                                                 creators: DetailsCreditLine.creators(in: uiState.people),
                                                 simkl: uiState.simklRatings,
                                                 isBackgroundTrailerPlaying: isTrailerPlaying && isTrailerRenderReady,
-                                                isSynopsisFocused: false
+                                                isSynopsisFocused: false,
+                                                onMoreSynopsis: { isShowingFullSynopsis = true }
                                             )
                                         }
                                     }
                                     .frame(
-                                        maxWidth: showsDetailsPoster ? 1_060 : .infinity,
+                                        maxWidth: showsDetailsPoster ? 920 : 1_040,
                                         alignment: .leading
                                     )
 
@@ -6454,13 +6475,13 @@ struct TvDetailsContent: View {
 
                                     if showsDetailsPoster, let detailsPosterURL {
                                         TvDetailsPoster(urlString: detailsPosterURL, title: meta.name)
-                                            .offset(y: -3)
+                                            .padding(.top, 18)
                                     }
                                 }
                                 .padding(.trailing, TVAppHome.isActive(homeLayout) ? 0 : -90)
-                                .padding(.bottom, 52)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .frame(height: max(proxy.size.height, 800), alignment: .bottomLeading)
+                                .padding(.top, 72)
+                                .padding(.bottom, 18)
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
 
                             let productionCompanies = uiState.companies.filter { $0.kind == .production && $0.tmdbId != nil }
                             let networks = uiState.companies.filter { $0.kind == .network && $0.tmdbId != nil }
@@ -6531,10 +6552,10 @@ struct TvDetailsContent: View {
                                 // (built in the frame after Details' first): built only once
                                 // focus had settled on Play, a press down before that found
                                 // nothing below Play and was lost, and it took two.
-                                buildLowerSections(upTo: 1)
+                                buildLowerSections(upTo: min(2, max(activeLowerSections.count, 1)))
                                 await waitForActionFocusToSettle()
                                 let count = activeLowerSections.count
-                                for built in 2..<max(count, 2) {
+                                for built in 3..<max(count, 3) {
                                     await waitForFocusToRest()
                                     guard !Task.isCancelled else { return }
                                     // Already built: focus moved into the section above.
@@ -6616,6 +6637,30 @@ struct TvDetailsContent: View {
                             return
                         }
                         withAnimation(TVMotion.contentReveal) { isContentRevealed = true }
+                    }
+
+                    if isTrailerPlaying && isTrailerRenderReady && !isFullscreenTrailerPresented && !isScrolledDown {
+                        TvDetailsTrailerMiniPill(
+                            isPaused: isTrailerPausedByUser,
+                            isMuted: !trailerSound,
+                            onTogglePause: toggleTrailerPause,
+                            onToggleMute: toggleTrailerMute
+                        )
+                        .padding(.top, 52)
+                        .padding(.trailing, 56)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .transition(.opacity)
+                        .zIndex(20)
+                    }
+
+                    if isShowingFullSynopsis, let description = meta.description, !description.isEmpty {
+                        TvDetailsSynopsisOverlay(
+                            title: meta.name,
+                            synopsis: description,
+                            onClose: { isShowingFullSynopsis = false }
+                        )
+                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                        .zIndex(80)
                     }
 
                     if isFullscreenTrailerPresented, let fullscreenPlayer = trailerPlayer {
@@ -7599,12 +7644,12 @@ struct TvDetailsContent: View {
         if TVAppHome.isActive(homeLayout) {
             return showsPoster
                 ? min(proxy.size.width, 1_864)
-                : (hasEpisodes ? proxy.size.width : min(proxy.size.width * 0.64, 1180))
+                : proxy.size.width
         }
         if showsPoster {
             return min(proxy.size.width - 80, 1_864)
         }
-        return hasEpisodes ? min(proxy.size.width - 96, 2200) : min(proxy.size.width * 0.64, 1180)
+        return min(proxy.size.width - 96, 2200)
     }
 
     /// A non-blank poster address for the Details screen's poster card.
@@ -7901,12 +7946,31 @@ private struct TvDetailsBackdrop: View {
 
             GeometryReader { proxy in
                 LinearGradient(
-                    stops: BackdropScrim.leadingStops(backdropColor, contrast: contrast),
+                    stops: contrast == .increased
+                        ? BackdropScrim.leadingStops(backdropColor, contrast: contrast)
+                        : [
+                            .init(color: backdropColor.opacity(0.50), location: 0),
+                            .init(color: backdropColor.opacity(0.28), location: 0.30),
+                            .init(color: backdropColor.opacity(0.08), location: 0.62),
+                            .init(color: .clear, location: 1)
+                        ],
                     startPoint: .leading,
                     endPoint: .trailing
                 )
-                .frame(width: proxy.size.width * BackdropScrim.widthShare(contrast: contrast), height: proxy.size.height)
+                .frame(width: proxy.size.width * (contrast == .increased ? 0.72 : 0.68), height: proxy.size.height)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0),
+                        .init(color: .clear, location: 0.45),
+                        .init(color: backdropColor.opacity(0.28), location: 0.74),
+                        .init(color: backdropColor.opacity(0.62), location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
         }
@@ -8151,8 +8215,8 @@ private struct TvDetailsActionRow: View {
     var body: some View {
         // Share one unified Liquid Glass lighting pass across the row while keeping spacing (8)
         // smaller than the 20pt button gap so each button stays a distinct Apple TV pill.
-        OptionalGlassControlsContainer(enabled: true, spacing: 8) {
-            HStack(spacing: 20) {
+        OptionalGlassControlsContainer(enabled: true, spacing: 6) {
+            HStack(spacing: 14) {
                 TvDetailsActionButton(
                     title: playTitle,
                     systemName: "play.fill",
@@ -8987,22 +9051,21 @@ private struct TvDetailsActionButton: View {
     }
 
     private var isFilled: Bool {
-        isTVApp
+        if isPrimary { return true }
+        return isTVApp
             ? isFocused
             : DetailsActionButtonLook.isFilled(isPrimary: isPrimary, isFocused: isFocused, focusedButtonTitle: focusedButtonTitle)
     }
 
     var body: some View {
-        let side: CGFloat = isTVApp ? TVAppHeroButtonLook.side : 68
-        let mainMinWidth: CGFloat = isTVApp ? TVAppHeroButtonLook.mainMinWidth : 200
-        let symbolSize: CGFloat = isTVApp
-            ? TVAppHeroButtonLook.glyphSize(tvAppKind)
-            : (isPrimary ? 26 : 28)
-        let titleFontSize: CGFloat = isTVApp ? 26 : 26
-        let titleFontWeight: Font.Weight = isTVApp ? .semibold : .semibold
-        let iconSpacing: CGFloat = showsTitle ? (isTVApp ? 12 : 12) : 0
+        let side: CGFloat = 54
+        let mainMinWidth: CGFloat = 148
+        let symbolSize: CGFloat = isPrimary ? 21 : 22
+        let titleFontSize: CGFloat = 22
+        let titleFontWeight: Font.Weight = .semibold
+        let iconSpacing: CGFloat = showsTitle ? 10 : 0
         let horizontalPadding: CGFloat = showsTitle
-            ? (isPrimary ? (isTVApp ? 28 : 28) : (isTVApp ? 24 : 24))
+            ? (isPrimary ? 24 : 20)
             : 0
         Button(action: {
             if didTriggerHold {
@@ -9013,7 +9076,7 @@ private struct TvDetailsActionButton: View {
         }) {
             HStack(spacing: iconSpacing) {
                 if iconURL != nil || iconAsset != nil {
-                    TvDetailsServiceIcon(url: iconURL, assetName: iconAsset, systemName: systemName, size: 32)
+                    TvDetailsServiceIcon(url: iconURL, assetName: iconAsset, systemName: systemName, size: 26)
                         .accessibilityHidden(true)
                 } else {
                     Image(systemName: systemName)
@@ -9045,11 +9108,9 @@ private struct TvDetailsActionButton: View {
             .frame(height: side)
             // While the button grows or shrinks, its title stays inside it.
             .clipShape(Capsule())
-            // Only the focused button fills white so focus is unmistakable;
-            // TV App fills the main button with soft light grey and round ones with white.
             .modifier(TvDetailsActionBackground(
                 filled: isFilled,
-                fill: isTVApp && isPrimary ? Color(white: 0.92) : .white
+                fill: .white
             ))
             .overlay {
                 if !isFilled {
@@ -9059,7 +9120,7 @@ private struct TvDetailsActionButton: View {
                         Capsule()
                             .strokeBorder(
                                 LinearGradient(
-                                    colors: [Color.white.opacity(0.38), Color.white.opacity(0.06), Color.white.opacity(0.20)],
+                                    colors: [Color.white.opacity(0.45), Color.white.opacity(0.12), Color.white.opacity(0.28)],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 ),
@@ -9069,9 +9130,9 @@ private struct TvDetailsActionButton: View {
                 }
             }
             .shadow(
-                color: .black.opacity(isFocused ? 0.38 : 0.14),
-                radius: isFocused ? 20 : 8,
-                y: isFocused ? 10 : 4
+                color: .black.opacity(isFocused ? 0.34 : 0.14),
+                radius: isFocused ? 18 : 8,
+                y: isFocused ? 8 : 3
             )
             .animation(
                 isTVApp ? .easeOut(duration: TVAppHeroButtonLook.fillDuration(isFilled: isFilled)) : nil,
@@ -9155,25 +9216,20 @@ struct TvDetailsActionBackground: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(tvOS 26.0, *), AppleTVCapability.current.supportsLiquidGlass {
-            // Filled, the light pill covers the glass, so the glass turns off via `.identity`.
-            // At rest, real refractive Liquid Glass with a light optical tint preserves live backdrop
-            // glow and caustics while keeping white glyphs crisp over bright scenes.
             content
                 .background(fill.opacity(filled ? 0.96 : 0), in: Capsule())
                 .glassEffect(
                     filled || !glassAtRest
                         ? Glass.identity
-                        : Glass.regular.tint(Color.black.opacity(0.14)).interactive(),
+                        : Glass.regular.tint(Color.white.opacity(0.18)).interactive(),
                     in: Capsule()
                 )
         } else if glassAtRest {
             content
                 .background(fill.opacity(filled ? 0.96 : 0), in: Capsule())
                 .background(.ultraThinMaterial, in: Capsule())
-                .background(Color.black.opacity(filled ? 0 : 0.18), in: Capsule())
+                .background(Color.white.opacity(filled ? 0 : 0.14), in: Capsule())
         } else {
-            // A button keeps glassAtRest for its life, so this branch never swaps with the one
-            // above on the same button.
             content
                 .background(fill.opacity(filled ? 0.96 : 0), in: Capsule())
         }
@@ -9214,91 +9270,85 @@ private struct TvDetailsSummary: View {
     var simkl: SimklTitleRatings? = nil
     var isBackgroundTrailerPlaying: Bool = false
     var isSynopsisFocused: Bool = false
+    var onMoreSynopsis: (() -> Void)? = nil
     @Environment(\.colorSchemeContrast) private var contrast
 
     private var textOpacity: Double {
         if isBackgroundTrailerPlaying && !isSynopsisFocused {
-            return 0.85
+            return 0.92
         }
         return 1.0
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let creatorLine {
-                Text(creatorLine)
-                    .font(.appFont(size: 28, weight: .regular))
-                    .foregroundColor(.white.opacity(contrast.secondaryTextOpacity(0.65)))
-                    .padding(.bottom, 24)
+        VStack(alignment: .leading, spacing: 12) {
+            if !metaPillTexts.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(Array(metaPillTexts.enumerated()), id: \.offset) { _, label in
+                        TvGlassMetaPill(text: label)
+                    }
+                }
+            }
+
+            if let description = meta.description, !description.isEmpty {
+                HStack(alignment: .center, spacing: 16) {
+                    Text(description)
+                        .font(.appFont(size: 20, weight: .medium))
+                        .foregroundColor(.white.opacity(0.96))
+                        .lineSpacing(3)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .shadow(color: .black.opacity(0.55), radius: 6, y: 2)
+                        .frame(maxWidth: 660, alignment: .leading)
+
+                    if let onMoreSynopsis {
+                        TvDetailsMorePillButton(action: onMoreSynopsis)
+                    }
+                }
             }
 
             if !externalRatingBadges.isEmpty {
                 TvDetailsRatingsRow(badges: externalRatingBadges)
-                    .padding(.bottom, 28)
             }
 
-            if let description = meta.description, !description.isEmpty {
-                Text(description)
-                    .font(.appFont(size: 30, weight: .regular))
-                    .foregroundColor(.white)
-                    .lineSpacing(8)
-                    .lineLimit(5)
-                    .frame(maxWidth: 960, alignment: .leading)
-                    .padding(.bottom, 24)
-            }
-
-            if !primaryMetaItems.isEmpty || certificationLabel != nil || statusLabel != nil || !secondaryMetaItems.isEmpty {
-                VStack(alignment: .leading, spacing: 16) {
-                    if !primaryMetaItems.isEmpty {
-                        Text(primaryMetaItems.joined(separator: "  •  "))
-                            .font(.appFont(size: 27, weight: .medium))
-                            .foregroundColor(.white.opacity(contrast.secondaryTextOpacity(0.60)))
-                            .lineLimit(2)
-                    }
-
-                    if certificationLabel != nil || statusLabel != nil || !secondaryMetaItems.isEmpty {
-                        HStack(spacing: 14) {
-                            if certificationLabel != nil || statusLabel != nil {
-                                HStack(spacing: 10) {
-                                    if let certificationLabel {
-                                        Text(certificationLabel)
-                                            .font(.appFont(size: 22, weight: .semibold))
-                                            .foregroundColor(.white.opacity(0.88))
-                                    }
-
-                                    if certificationLabel != nil && statusLabel != nil {
-                                        Rectangle()
-                                            .fill(Color.white.opacity(0.35))
-                                            .frame(width: 1.5, height: 18)
-                                    }
-
-                                    if let statusLabel {
-                                        Text(statusLabel)
-                                            .font(.appFont(size: 22, weight: .semibold))
-                                            .foregroundColor(.white.opacity(0.88))
-                                    }
-                                }
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 6)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                        .stroke(Color.white.opacity(0.45), lineWidth: 1.5)
-                                )
-                            }
-
-                            if !secondaryMetaItems.isEmpty {
-                                Text(((certificationLabel != nil || statusLabel != nil) ? "•  " : "") + secondaryMetaItems.joined(separator: "  •  "))
-                                    .font(.appFont(size: 24, weight: .medium))
-                                    .foregroundColor(.white.opacity(0.88))
-                                    .lineLimit(1)
-                            }
-                        }
-                    }
-                }
+            if let creatorLine {
+                Text(creatorLine)
+                    .font(.appFont(size: 18, weight: .medium))
+                    .foregroundColor(.white.opacity(contrast.secondaryTextOpacity(0.78)))
+                    .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
+                    .lineLimit(1)
             }
         }
         .opacity(textOpacity)
         .animation(.easeInOut(duration: 0.35), value: textOpacity)
+    }
+
+    private var metaPillTexts: [String] {
+        var items: [String] = []
+        if meta.isSeries {
+            if let info = meta.releaseInfo, !info.isEmpty {
+                items.append(info)
+            } else if let year = meta.year {
+                items.append(String(year))
+            }
+        } else if let year = meta.year {
+            items.append(String(year))
+        } else if let date = releaseDisplay {
+            items.append(date)
+        }
+        if let runtime = NuvioRuntimeDisplay.formatted(meta.runtime) {
+            items.append(runtime)
+        }
+        let genres = Array((meta.genres ?? []).prefix(2))
+        if !genres.isEmpty {
+            items.append(genres.joined(separator: ", "))
+        }
+        if let certificationLabel {
+            items.append(certificationLabel)
+        } else if let statusLabel {
+            items.append(statusLabel)
+        }
+        return items
     }
 
     private var creatorLine: String? {
@@ -9315,52 +9365,6 @@ private struct TvDetailsSummary: View {
     /// Series status badge ("ENDED" / "ONGOING"); nil for movies.
     private var statusLabel: String? { meta.statusBadgeLabel }
 
-    private var primaryMetaItems: [String] {
-        var items = Array((meta.genres ?? []).prefix(3))
-        // Series show the year range ("2026–"); movies show the full release date.
-        if meta.isSeries {
-            if let info = meta.releaseInfo, !info.isEmpty {
-                items.append(info)
-            } else if let year = meta.year {
-                items.append(String(year))
-            }
-        } else if let date = releaseDisplay {
-            items.append(date)
-        } else if let year = meta.year {
-            items.append(String(year))
-        }
-        return items
-    }
-
-    private var secondaryMetaItems: [String] {
-        var items: [String] = []
-        if let runtime = NuvioRuntimeDisplay.formatted(meta.runtime) {
-            items.append(runtime)
-        }
-        if let country = normalizedCountry(meta.country) {
-            items.append(country)
-        }
-        if let language = normalizedLanguage(meta.language) {
-            items.append(language)
-        }
-        return items
-    }
-
-    private func normalizedCountry(_ raw: String?) -> String? {
-        DetailsCountryLabel.text(for: raw)
-    }
-
-    private func normalizedLanguage(_ raw: String?) -> String? {
-        guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
-            return nil
-        }
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.count == 2 || trimmed.count == 3 {
-            return trimmed.uppercased()
-        }
-        return trimmed.prefix(2).uppercased()
-    }
-
     private var releaseDisplay: String? {
         NuvioDateDisplay.formattedDate(meta.released ?? meta.releaseInfo)
     }
@@ -9370,24 +9374,188 @@ private struct TvDetailsSummary: View {
     }
 }
 
+/// Compact frosted translucent glass pill used for metadata items and ratings on Details, matching IMG_1399.
+private struct TvGlassPillSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(tvOS 26.0, *), AppleTVCapability.current.supportsLiquidGlass {
+            content
+                .glassEffect(.regular.tint(Color.white.opacity(0.16)), in: Capsule())
+        } else {
+            content
+                .background(.ultraThinMaterial, in: Capsule())
+                .background(Color.white.opacity(0.14), in: Capsule())
+                .overlay(
+                    Capsule()
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.42), Color.white.opacity(0.10), Color.white.opacity(0.24)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.75
+                        )
+                )
+        }
+    }
+}
+
+private struct TvGlassMetaPill: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.appFont(size: 18, weight: .semibold))
+            .foregroundColor(.white.opacity(0.96))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, 14)
+            .frame(height: 36)
+            .modifier(TvGlassPillSurface())
+            .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+    }
+}
+
+private struct TvDetailsMorePillButton: View {
+    let action: () -> Void
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Button(action: action) {
+            Text(L10n.string("details_more", fallback: "More"))
+                .font(.appFont(size: 19, weight: .semibold))
+                .foregroundColor(isFocused ? .black : .white)
+                .padding(.horizontal, 20)
+                .frame(height: 44)
+                .modifier(TvDetailsActionBackground(filled: isFocused, fill: .white))
+                .shadow(color: .black.opacity(isFocused ? 0.30 : 0.14), radius: isFocused ? 14 : 6, y: isFocused ? 6 : 2)
+        }
+        .buttonStyle(PosterCardButtonStyle())
+        .focused($isFocused)
+        .focusEffectDisabledIfAvailable()
+        .scaleEffect(isFocused ? 1.07 : 1.0)
+        .animation(TVMotion.focusSpring, value: isFocused)
+    }
+}
+
+private struct TvDetailsTrailerMiniPill: View {
+    let isPaused: Bool
+    let isMuted: Bool
+    let onTogglePause: () -> Void
+    let onToggleMute: () -> Void
+
+    @FocusState private var focusedControl: Int?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Button(action: onTogglePause) {
+                Image(systemName: isPaused ? "play.fill" : "pause.fill")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundColor(focusedControl == 0 ? .black : .white)
+                    .frame(width: 44, height: 40)
+                    .background(Color.white.opacity(focusedControl == 0 ? 0.96 : 0), in: Capsule())
+            }
+            .buttonStyle(PosterCardButtonStyle())
+            .focused($focusedControl, equals: 0)
+            .focusEffectDisabledIfAvailable()
+
+            Button(action: onToggleMute) {
+                Image(systemName: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundColor(focusedControl == 1 ? .black : .white)
+                    .frame(width: 44, height: 40)
+                    .background(Color.white.opacity(focusedControl == 1 ? 0.96 : 0), in: Capsule())
+            }
+            .buttonStyle(PosterCardButtonStyle())
+            .focused($focusedControl, equals: 1)
+            .focusEffectDisabledIfAvailable()
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .modifier(TvGlassPillSurface())
+        .shadow(color: .black.opacity(0.22), radius: 10, y: 4)
+        .animation(TVMotion.focusSpring, value: focusedControl)
+    }
+}
+
+private struct TvDetailsSynopsisOverlay: View {
+    let title: String
+    let synopsis: String
+    let onClose: () -> Void
+    @FocusState private var closeFocused: Bool
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.55)
+                .ignoresSafeArea()
+                .onTapGesture(perform: onClose)
+
+            VStack(alignment: .leading, spacing: 24) {
+                Text(title)
+                    .font(.appFont(size: 36, weight: .bold))
+                    .foregroundColor(.white)
+
+                ScrollView(.vertical, showsIndicators: false) {
+                    Text(synopsis)
+                        .font(.appFont(size: 26, weight: .regular))
+                        .foregroundColor(.white.opacity(0.94))
+                        .lineSpacing(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: 420)
+
+                HStack {
+                    Spacer()
+                    Button(action: onClose) {
+                        Text(L10n.string("action_close", fallback: "Close"))
+                            .font(.appFont(size: 22, weight: .semibold))
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 36)
+                            .frame(height: 54)
+                            .background(Color.white.opacity(0.96), in: Capsule())
+                    }
+                    .buttonStyle(PosterCardButtonStyle())
+                    .focused($closeFocused)
+                    .focusEffectDisabledIfAvailable()
+                    .scaleEffect(closeFocused ? 1.06 : 1.0)
+                    .animation(TVMotion.focusSpring, value: closeFocused)
+                }
+            }
+            .padding(44)
+            .frame(maxWidth: 920)
+            .modifier(TvDetailsGlassBackground(filled: false, shape: RoundedRectangle(cornerRadius: 32, style: .continuous)))
+            .shadow(color: .black.opacity(0.45), radius: 32, y: 16)
+        }
+        .onAppear {
+            DispatchQueue.main.async { closeFocused = true }
+        }
+        .onExitCommand(perform: onClose)
+    }
+}
+
 private struct TvDetailsRatingsRow: View {
     let badges: [TvRatingBadge]
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 26) {
+            HStack(spacing: 10) {
                 ForEach(badges) { badge in
-                    HStack(spacing: 9) {
-                        TvRatingIcon(visual: badge.visual, height: 38)
+                    HStack(spacing: 7) {
+                        TvRatingIcon(visual: badge.visual, height: 22)
 
                         Text(badge.formattedValue)
-                            .font(.appFont(size: 28, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.62))
+                            .font(.appFont(size: 18, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.96))
+                            .lineLimit(1)
+                            .fixedSize()
                     }
+                    .padding(.horizontal, 12)
+                    .frame(height: 36)
+                    .modifier(TvGlassPillSurface())
+                    .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
                 }
             }
         }
-        .frame(maxWidth: 950, alignment: .leading)
+        .frame(maxWidth: 960, alignment: .leading)
     }
 }
 
@@ -11836,7 +12004,7 @@ private struct TvDetailsPersonCard: View {
     var onBack: (() -> Void)? = nil
 
     /// The card's width, also kept by the cast row for a card not built yet.
-    static let width: CGFloat = 220
+    static let width: CGFloat = 174
 
     /// Its own focus, as the company card's: bound only to Details' shared focus, the card
     /// didn't see its focus change, so it showed no focus and never told Details or the row,
@@ -11851,29 +12019,27 @@ private struct TvDetailsPersonCard: View {
 
     var body: some View {
         Button(action: onSelect) {
-            VStack(spacing: 18) {
+            VStack(spacing: 10) {
                 Circle()
-                    .frame(width: 188, height: 188)
+                    .frame(width: 146, height: 146)
                     .modifier(TvDetailsGlassBackground(filled: showsFocusedAppearance, shape: Circle()))
                     .overlay(
                         Circle()
-                            .strokeBorder(Color.white.opacity(showsFocusedAppearance ? 0.0 : 0.22), lineWidth: 1)
+                            .strokeBorder(Color.white.opacity(showsFocusedAppearance ? 0.0 : 0.22), lineWidth: 0.75)
                     )
                     .overlay {
                         if let profileImage {
                             Image(uiImage: profileImage)
                                 .resizable()
                                 .scaledToFill()
-                                .frame(width: 188, height: 188)
+                                .frame(width: 146, height: 146)
                                 .clipShape(Circle())
                         } else {
                             Text(initials)
-                                .font(.system(size: 44, weight: .medium))
+                                .font(.system(size: 36, weight: .medium))
                                 .foregroundColor(showsFocusedAppearance ? .black : .white)
                         }
                     }
-                    // The focus outline of the other cards (More Like This), round: a photo
-                    // covers the filled circle, so focus showed only as the card's scale.
                     .overlay {
                         if showsFocusedAppearance {
                             if focusHighlighter {
@@ -11884,20 +12050,20 @@ private struct TvDetailsPersonCard: View {
                                     Circle()
                                         .fill(
                                             LinearGradient(
-                                                colors: [Color.white.opacity(0.18), Color.white.opacity(0.04), Color.clear],
-                                                startPoint: .topLeading,
-                                                endPoint: UnitPoint(x: 0.65, y: 0.60)
+                                                colors: [Color.white.opacity(0.09), Color.white.opacity(0.02), Color.clear],
+                                                startPoint: .top,
+                                                endPoint: UnitPoint(x: 0.5, y: 0.45)
                                             )
                                         )
                                         .allowsHitTesting(false)
                                     Circle()
                                         .strokeBorder(
                                             LinearGradient(
-                                                colors: [Color.white.opacity(0.78), Color.white.opacity(0.14), Color.white.opacity(0.45)],
+                                                colors: [Color.white.opacity(0.45), Color.white.opacity(0.10), Color.white.opacity(0.24)],
                                                 startPoint: .topLeading,
                                                 endPoint: .bottomTrailing
                                             ),
-                                            lineWidth: 1.75
+                                            lineWidth: 1.0
                                         )
                                 }
                             }
@@ -11909,16 +12075,16 @@ private struct TvDetailsPersonCard: View {
                         y: showsFocusedAppearance ? TVAppHome.focusShadowY : 0
                     )
 
-                MarqueeText(person.name, size: 24, weight: .medium,
-                            color: showsFocusedAppearance ? .white : .white.opacity(0.74), isActive: showsFocusedAppearance, alignment: .center)
-                    .frame(width: 210)
+                MarqueeText(person.name, size: 19, weight: .semibold,
+                            color: showsFocusedAppearance ? .white : .white.opacity(0.92), isActive: showsFocusedAppearance, alignment: .center)
+                    .frame(width: 168)
 
                 if let role = person.displayRole {
                     Text(role)
-                        .font(.system(size: 20, weight: .regular))
-                        .foregroundColor(.white.opacity(showsFocusedAppearance ? 0.82 : 0.55))
+                        .font(.system(size: 16, weight: .regular))
+                        .foregroundColor(.white.opacity(showsFocusedAppearance ? 0.88 : 0.65))
                         .lineLimit(1)
-                        .frame(width: 210)
+                        .frame(width: 168)
                 }
             }
             .frame(width: Self.width)
@@ -11927,8 +12093,8 @@ private struct TvDetailsPersonCard: View {
         .focused($isFocused)
         .modifier(ExternalFocusBinding(binding: externalFocus, id: person.id))
         .focusEffectDisabledIfAvailable()
-        .scaleEffect(showsFocusedAppearance ? 1.08 : 1)
-        .animation(.easeOut(duration: 0.14), value: showsFocusedAppearance)
+        .scaleEffect(showsFocusedAppearance ? 1.07 : 1)
+        .animation(TVMotion.focusSpring, value: showsFocusedAppearance)
         .onChange(of: showsFocusedAppearance) { _, focused in
             if focused {
                 onFocus()
