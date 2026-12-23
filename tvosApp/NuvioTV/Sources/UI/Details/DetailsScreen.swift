@@ -7993,15 +7993,7 @@ private struct TvDetailsScrolledBackdropDimmer: View {
     var isScrolledDown: Bool = false
 
     var body: some View {
-        ZStack {
-            Color.black
-                .opacity(isScrolledDown ? 0.14 : 0)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-
-            TvDetailsScrollTransitionShadow(progress: isScrolledDown ? 1 : 0)
-        }
-        .animation(.easeInOut(duration: 0.40), value: isScrolledDown)
+        EmptyView()
     }
 }
 
@@ -8009,23 +8001,7 @@ private struct TvDetailsScrollTransitionShadow: View {
     let progress: CGFloat
 
     var body: some View {
-        VStack(spacing: 0) {
-            LinearGradient(
-                colors: [
-                    .black.opacity(0.18 * progress),
-                    .black.opacity(0.06 * progress),
-                    .clear
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 64)
-
-            Spacer(minLength: 0)
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        EmptyView()
     }
 }
 
@@ -8144,20 +8120,19 @@ private struct TvDetailsBackdrop: View {
                     )
                     .frame(width: proxy.size.width * 0.72, height: proxy.size.height)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                }
 
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0),
-                        .init(color: .clear, location: 0.56),
-                        .init(color: backdropColor.opacity(blurRadius > 0 ? 0.08 : 0.14), location: 0.80),
-                        .init(color: backdropColor.opacity(blurRadius > 0 ? 0.18 : 0.34), location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .animation(.easeInOut(duration: 0.40), value: blurRadius > 0)
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .clear, location: 0.56),
+                            .init(color: backdropColor.opacity(0.28), location: 0.80),
+                            .init(color: backdropColor.opacity(0.58), location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
 
         }
@@ -13953,19 +13928,6 @@ private struct TvEpisodeCard: View {
                     ZStack(alignment: .topLeading) {
                         episodeArtwork
 
-                        // Subtle bottom fade only where the progress bar sits.
-                        if continueProgress != nil {
-                            VStack {
-                                Spacer(minLength: 0)
-                                LinearGradient(
-                                    colors: [.clear, .black.opacity(0.55)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                                .frame(height: 52)
-                            }
-                        }
-
                         Text(L10n.format("details_episode_short", fallback: "EP %d", video.episode))
                             .font(.appFont(size: 16, weight: .bold))
                             .foregroundColor(.white)
@@ -13973,10 +13935,10 @@ private struct TvEpisodeCard: View {
                             .padding(.vertical, 6)
                             .background {
                                 Capsule()
-                                    .fill(Color.black.opacity(isFocused ? 0.56 : 0.44))
+                                    .fill(Color.white.opacity(isFocused ? 0.28 : 0.18))
                                     .overlay(
                                         Capsule()
-                                            .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
+                                            .strokeBorder(Color.white.opacity(0.34), lineWidth: 0.75)
                                     )
                             }
                             .padding(14)
@@ -14061,17 +14023,14 @@ private struct TvEpisodeCard: View {
                     .background {
                         LinearGradient(
                             colors: isFocused
-                                ? [Color.white.opacity(0.20), Color.white.opacity(0.14)]
-                                : [Color.white.opacity(0.11), Color.white.opacity(0.07)],
+                                ? [Color.white.opacity(0.22), Color.white.opacity(0.15)]
+                                : [Color.white.opacity(0.14), Color.white.opacity(0.09)],
                             startPoint: .top,
                             endPoint: .bottom
                         )
                     }
                 }
                 .frame(width: cardWidth, height: cardHeight)
-                .background {
-                    shape.fill(Color.black.opacity(0.22))
-                }
                 .clipShape(shape)
                 .overlay {
                     shape.strokeBorder(
@@ -14345,11 +14304,11 @@ struct TvDetailsGlassBackground<S: InsettableShape>: ViewModifier {
             content.background(Color.white.opacity(0.96), in: shape)
         } else if #available(tvOS 26.0, *), AppleTVCapability.current.supportsLiquidGlass, !onGlassPanel {
             content
-                .glassEffect(.regular.tint(Color.black.opacity(0.12)), in: shape)
+                .glassEffect(.regular.tint(Color.white.opacity(0.14)), in: shape)
         } else {
             content
                 .background(.ultraThinMaterial, in: shape)
-                .background(Color.black.opacity(0.16), in: shape)
+                .background(Color.white.opacity(0.12), in: shape)
                 .overlay {
                     shape.strokeBorder(
                         LinearGradient(
@@ -17317,18 +17276,6 @@ struct MobileDetailsContent: View {
                                 .frame(height: 400)
                                 .clipped()
                             }
-
-                            // Gradient overlay
-                            LinearGradient(
-                                colors: [
-                                    Color.clear,
-                                    Color.black.opacity(0.6),
-                                    Color.black
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                            .frame(height: 400)
                         }
 
                         // Content

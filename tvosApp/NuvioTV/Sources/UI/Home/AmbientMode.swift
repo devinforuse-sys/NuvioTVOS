@@ -163,12 +163,6 @@ struct AmbientModeOverlay: View {
             .transition(.opacity)
             .clipped()
 
-            LinearGradient(
-                colors: [.clear, .black.opacity(0.75)],
-                startPoint: .center,
-                endPoint: .bottom
-            )
-
             Group {
                 if let logoURL = slide.logoURL {
                     AsyncImage(url: logoURL) { phase in

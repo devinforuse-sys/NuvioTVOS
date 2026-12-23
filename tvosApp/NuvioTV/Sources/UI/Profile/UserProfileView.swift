@@ -371,20 +371,6 @@ struct ProfileBackground: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
                 .transition(.opacity)
-
-                // Contrast-protecting scrim and vignette over custom backdrop
-                Color.black.opacity(0.48)
-
-                LinearGradient(
-                    stops: [
-                        .init(color: Color.black.opacity(0.65), location: 0.0),
-                        .init(color: .clear, location: 0.28),
-                        .init(color: .clear, location: 0.72),
-                        .init(color: Color.black.opacity(0.78), location: 1.0)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
             }
         }
         .ignoresSafeArea()

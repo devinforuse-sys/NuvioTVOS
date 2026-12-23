@@ -217,12 +217,6 @@ struct SurpriseMeView: View {
                     .clipped()
                 }
             }
-            LinearGradient(
-                colors: [.black.opacity(0.85), .black.opacity(0.35), .clear],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-            LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
         }
         .allowsHitTesting(false)
     }

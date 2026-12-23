@@ -146,9 +146,8 @@ private struct TvDetailsTrailerCard: View {
                     .frame(width: 348, height: 196)
                     .clipped()
 
-                    // Subtle dark scrim solely under the center play button for crisp contrast.
                     Circle()
-                        .fill(Color.black.opacity(isFocused ? 0.0 : 0.14))
+                        .fill(Color.clear)
                         .frame(width: 60, height: 60)
                         .modifier(DetailsShowcaseGlassSurface(shape: Circle(), tintOpacity: 0.24, isFocused: isFocused))
                         .overlay {

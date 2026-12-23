@@ -642,23 +642,6 @@ struct PosterCard: View {
                 if shouldShowLandscapeGradient {
                     if isTVAppLayout && !reduceTransparency {
                         tvAppLandscapeBottomBlur
-                    } else if liquidGlassCards {
-                        LinearGradient(
-                            stops: [
-                                .init(color: .clear, location: 0.0),
-                                .init(color: .black.opacity(0.38), location: 0.35),
-                                .init(color: .black.opacity(0.85), location: 0.85),
-                                .init(color: .black.opacity(0.95), location: 1.0)
-                            ],
-                            startPoint: .center,
-                            endPoint: .bottom
-                        )
-                    } else {
-                        LinearGradient(
-                            colors: [.clear, .black.opacity(0.78)],
-                            startPoint: .center,
-                            endPoint: .bottom
-                        )
                     }
                 }
 
@@ -692,19 +675,12 @@ struct PosterCard: View {
         }
     }
 
-    /// Apple TV-style frosted bottom blur replacing the heavy black scrim on TV App landscape cards.
+    /// Apple TV-style frosted bottom blur without any dark black scrim tint.
     private var tvAppLandscapeBottomBlur: some View {
-        ZStack {
-            Rectangle()
-                .fill(.thinMaterial)
-                .environment(\.colorScheme, .dark)
-            LinearGradient(
-                colors: [.clear, .black.opacity(0.18)],
-                startPoint: .init(x: 0.5, y: 0.55),
-                endPoint: .bottom
-            )
-        }
-        .mask(
+        Rectangle()
+            .fill(.thinMaterial)
+            .environment(\.colorScheme, .dark)
+            .mask(
             LinearGradient(
                 stops: [
                     .init(color: .clear, location: 0.0),

@@ -149,31 +149,8 @@ struct PostPlayRecommendationOverlay: View {
     }
 
     private var scrimsLayer: some View {
-        ZStack {
-            // Horizontal gradient (left heavy)
-            LinearGradient(
-                stops: [
-                    .init(color: Color.black.opacity(0.92), location: 0),
-                    .init(color: Color.black.opacity(0.65), location: 0.45),
-                    .init(color: Color.black.opacity(0.18), location: 0.8),
-                    .init(color: Color.black.opacity(0.35), location: 1.0)
-                ],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-
-            // Vertical gradient (bottom heavy)
-            LinearGradient(
-                stops: [
-                    .init(color: Color.black.opacity(0.2), location: 0),
-                    .init(color: Color.clear, location: 0.3),
-                    .init(color: Color.black.opacity(0.85), location: 1.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-        .ignoresSafeArea()
+        EmptyView()
+            .ignoresSafeArea()
     }
 
     @ViewBuilder

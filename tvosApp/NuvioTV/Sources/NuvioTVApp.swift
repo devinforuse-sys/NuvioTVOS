@@ -5968,23 +5968,25 @@ struct HomeHeroBackdropView: View, Equatable {
                 }
                 .ignoresSafeArea()
 
-                GeometryReader { proxy in
-                    VStack(spacing: 0) {
-                        Spacer(minLength: 0)
-                        LinearGradient(
-                            stops: [
-                                .init(color: .clear, location: 0),
-                                .init(color: backdropColor.opacity(0.20), location: 0.42),
-                                .init(color: backdropColor.opacity(0.58), location: 0.78),
-                                .init(color: backdropColor, location: 1)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .frame(height: proxy.size.height * 0.40)
+                if contrast == .increased {
+                    GeometryReader { proxy in
+                        VStack(spacing: 0) {
+                            Spacer(minLength: 0)
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .clear, location: 0),
+                                    .init(color: backdropColor.opacity(0.20), location: 0.42),
+                                    .init(color: backdropColor.opacity(0.58), location: 0.78),
+                                    .init(color: backdropColor, location: 1)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                            .frame(height: proxy.size.height * 0.40)
+                        }
                     }
+                    .ignoresSafeArea()
                 }
-                .ignoresSafeArea()
             }
         }
         .allowsHitTesting(false)
@@ -21236,32 +21238,13 @@ private struct TVGridHeroSlideshowView: View {
             }
             #endif
 
-            // Keep hero artwork vibrant edge-to-edge with only a whisper-soft top vignette
-            // for navigation bar legibility (no dark shade along the sides).
-            LinearGradient(
-                stops: [
-                    .init(color: background.opacity(0.14), location: 0),
-                    .init(color: .clear, location: 0.12)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
         }
         .padding(.horizontal, -backdropBleed)
     }
 
-    /// Subtle fade along the bottom edge so the first row's white title reads cleanly
-    /// without darkening the hero artwork.
+    /// Hero artwork stays bright edge-to-edge without any dark bottom shade.
     private var appleBottomShade: some View {
-        LinearGradient(
-            stops: [
-                .init(color: .clear, location: 0.72),
-                .init(color: .black.opacity(0.18), location: 0.88),
-                .init(color: .black.opacity(0.42), location: 1.0)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
+        EmptyView()
     }
 
     var body: some View {
