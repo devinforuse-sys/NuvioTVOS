@@ -2135,16 +2135,17 @@ struct TVHomeSeeAllCard: View {
             .modifier(LiquidGlassSurface(cornerRadius: cardCornerRadius, prominent: showsFocusedAppearance))
             .overlay(
                 shape.stroke(
-                    showsFocusedAppearance ? AppFocusOutline.color : .clear,
-                    lineWidth: focusHighlighter ? AppFocusOutline.emphasizedWidth : AppFocusOutline.width
+                    showsFocusedAppearance && focusHighlighter ? AppFocusOutline.color : .clear,
+                    lineWidth: focusHighlighter ? AppFocusOutline.emphasizedWidth : 0
                 )
             )
             // Only the focused card casts a shadow (see PosterCard).
             .shadow(
-                color: .black.opacity(showsFocusedAppearance ? 0.5 : 0),
-                radius: showsFocusedAppearance ? 16 : 0
+                color: .black.opacity(showsFocusedAppearance ? 0.45 : 0),
+                radius: showsFocusedAppearance ? 18 : 0,
+                y: showsFocusedAppearance ? 8 : 0
             )
-            .scaleEffect(showsFocusedAppearance ? 1.06 : 1)
+            .scaleEffect(showsFocusedAppearance ? 1.08 : 1)
         }
         .buttonStyle(PosterCardButtonStyle(onNativeFocusChange: { focused in
             if focused { onFocus() } else { onBlur?() }
@@ -3059,21 +3060,22 @@ struct TVCollectionFolderCard: View {
     }
 
     private var focusedBorderColor: Color {
-        guard showFocus, !tvAppPage else { return .clear }
+        guard showFocus, !tvAppPage, focusHighlighterEnabled else { return .clear }
         return AppFocusOutline.color
     }
 
-    /// TV App draws no ring: the focused card grows instead.
+    /// No harsh white ring by default: the focused card floats with lift and shadow instead.
+    /// Thick outline is kept only when Focus Highlighter is explicitly enabled.
     private var focusedBorderWidth: CGFloat {
-        guard showFocus, !tvAppPage else { return 0 }
-        return focusHighlighterEnabled ? AppFocusOutline.emphasizedWidth : AppFocusOutline.width
+        guard showFocus, !tvAppPage, focusHighlighterEnabled else { return 0 }
+        return AppFocusOutline.emphasizedWidth
     }
 
     // Only the focused card casts a shadow (see PosterCard). On TV App's page
     // `TVAppFocusLift` draws it instead, and native `.glassEffect()` covers already
     // cast their own surface shadow across every layout.
-    private var shadowOpacity: Double { showFocus && !tvAppPage && !usesNativeGlassCover ? 0.5 : 0 }
-    private var shadowRadius: CGFloat { showFocus && !tvAppPage && !usesNativeGlassCover ? 16 : 0 }
+    private var shadowOpacity: Double { showFocus && !tvAppPage && !usesNativeGlassCover ? 0.45 : 0 }
+    private var shadowRadius: CGFloat { showFocus && !tvAppPage && !usesNativeGlassCover ? 18 : 0 }
 
     private var focusGifURLString: String? {
         folder.activeFocusGifURLString

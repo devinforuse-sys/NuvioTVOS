@@ -53,10 +53,11 @@ struct CollectionFolderBrowseView: View {
     @State private var lastFocusedItemID: String?
     @State private var focusRestoreGeneration = 0
     @State private var backgroundEnrichmentTasks: [Task<Void, Never>] = []
+    @State private var isContentRevealed = false
     @Environment(\.isEnabled) private var isEnabled
     @AppStorage(SettingsKey.amoled) private var amoled = false
     @AppStorage(SettingsKey.bodyColor) private var bodyColor = SettingsBackground.charcoal.rawValue
-    @AppStorage(SettingsKey.homeLayout) private var homeLayout = "Modern"
+    @AppStorage(SettingsKey.homeLayout) private var homeLayout = TVAppHome.layout
     @AppStorage(SettingsKey.posterLabels) private var posterLabels = false
     @Environment(\.cardAppearance) private var cardAppearanceEnv
     private var cardSizeScale: CGFloat { cardAppearanceEnv.sizeScale }
@@ -197,6 +198,15 @@ struct CollectionFolderBrowseView: View {
                     Spacer()
                 } else {
                     gridContent
+                }
+            }
+            .opacity(isContentRevealed ? 1 : 0)
+            .offset(y: isContentRevealed ? 0 : 22)
+            .scaleEffect(isContentRevealed ? 1.0 : 0.985)
+            .onAppear {
+                guard !isContentRevealed else { return }
+                withAnimation(TVMotion.contentReveal) {
+                    isContentRevealed = true
                 }
             }
         }
@@ -546,13 +556,16 @@ private struct CollectionFolderTabButton: View {
                 .overlay(
                     Capsule(style: .continuous)
                         .strokeBorder(
-                            isFocused ? AppFocusOutline.color : .clear,
-                            lineWidth: focusHighlighter ? AppFocusOutline.emphasizedWidth : AppFocusOutline.width
+                            isFocused
+                                ? (focusHighlighter ? AppFocusOutline.color : Color.white.opacity(0.45))
+                                : .clear,
+                            lineWidth: focusHighlighter ? AppFocusOutline.emphasizedWidth : 1.5
                         )
                 )
                 .shadow(
-                    color: .black.opacity(isFocused ? 0.45 : 0.0),
-                    radius: isFocused ? 12 : 0
+                    color: .black.opacity(isFocused ? 0.35 : 0.0),
+                    radius: isFocused ? 12 : 0,
+                    y: isFocused ? 6 : 0
                 )
         }
         .buttonStyle(PosterCardButtonStyle())
@@ -562,12 +575,12 @@ private struct CollectionFolderTabButton: View {
         .animation(
             smoothFocus
                 ? (AppleTVCapability.current.supportsLiquidGlass
-                    ? .spring(response: 0.28, dampingFraction: 0.75)
+                    ? TVMotion.focusSpring
                     : .easeOut(duration: 0.12))
                 : .easeOut(duration: 0.12),
             value: isFocused
         )
-        .animation(.easeOut(duration: 0.12), value: isSelected)
+        .animation(TVMotion.filterChange, value: isSelected)
     }
 
     private var textColor: Color {
@@ -657,14 +670,15 @@ struct CollectionFolderResultCard: View {
                 }
                 .overlay(
                     shape.stroke(
-                        focused ? AppFocusOutline.color : .clear,
-                        lineWidth: focusHighlighter ? AppFocusOutline.emphasizedWidth : AppFocusOutline.width
+                        focused && focusHighlighter ? AppFocusOutline.color : .clear,
+                        lineWidth: focusHighlighter ? AppFocusOutline.emphasizedWidth : 0
                     )
                 )
                 // Only the focused card casts a shadow (see PosterCard).
                 .shadow(
-                    color: .black.opacity(focused ? 0.5 : 0),
-                    radius: focused ? 16 : 0
+                    color: .black.opacity(focused ? 0.45 : 0),
+                    radius: focused ? 18 : 0,
+                    y: focused ? 8 : 0
                 )
 
                 if posterLabels {
@@ -679,7 +693,7 @@ struct CollectionFolderResultCard: View {
                     .frame(width: CollectionFolderGridMetrics.scaledWidth(cardSizeScale), alignment: .leading)
                 }
             }
-            .scaleEffect(focused ? 1.06 : 1.0)
+            .scaleEffect(focused ? 1.08 : 1.0)
         }
         .buttonStyle(PosterCardButtonStyle())
         .focused($focused)
@@ -692,7 +706,7 @@ struct CollectionFolderResultCard: View {
         .animation(
             smoothFocus
                 ? (AppleTVCapability.current.supportsLiquidGlass
-                    ? .spring(response: 0.28, dampingFraction: 0.75)
+                    ? TVMotion.focusSpring
                     : .easeOut(duration: 0.12))
                 : nil,
             value: focused

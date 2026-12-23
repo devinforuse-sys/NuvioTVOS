@@ -1746,12 +1746,16 @@ struct ContentView: View {
         if let profileID = profileViewModel.activeProfile?.id,
            let pinned = CollectionHomeDestination.configured(profileID: profileID)
                .first(where: { $0.folder.id == folder.id }) {
-            selectedTab = .collection(pinned.id)
+            withAnimation(TVMotion.pageOpen) {
+                selectedTab = .collection(pinned.id)
+            }
             return
         }
         // A double-tap on the same folder card shouldn't stack a duplicate.
         if let top = transientFolderStack.last, top.folder.id == folder.id {
-            selectedTab = .collection(top.id)
+            withAnimation(TVMotion.pageOpen) {
+                selectedTab = .collection(top.id)
+            }
             return
         }
         let depth = transientFolderStack.count
@@ -1765,18 +1769,16 @@ struct ContentView: View {
             collectionTitle: collectionTitle,
             folder: folder
         )
-        transientFolderStack.append(destination)
-        selectedTab = .collection(id)
+        withAnimation(TVMotion.pageOpen) {
+            transientFolderStack.append(destination)
+            selectedTab = .collection(id)
+        }
     }
 
-    /// Pop the top browsing tab and select the one beneath (or Home).
-    /// The selection change is non-animated so returning to the restored Home
-    /// (or parent) is instantaneous rather than sliding/cross-fading.
+    /// Pop the top browsing tab and select the one beneath (or Home) with a smooth
+    /// tvOS spring transition.
     private func popTransientFolder() {
-        var transaction = Transaction()
-        transaction.animation = nil
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
+        withAnimation(TVMotion.pageClose) {
             if !transientFolderStack.isEmpty {
                 transientFolderStack.removeLast()
             }
