@@ -270,14 +270,24 @@ struct CloudRow: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(showsFocusedAppearance ? AppFocusOutline.color : .clear, lineWidth: showsFocusedAppearance ? AppFocusOutline.width : 0)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: showsFocusedAppearance
+                                ? [Color.white.opacity(0.55), Color.white.opacity(0.18)]
+                                : [Color.white.opacity(0.12), Color.white.opacity(0.04)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: showsFocusedAppearance ? 1.5 : 1
+                    )
             )
-            .scaleEffect(showsFocusedAppearance ? 1.015 : 1)
+            .shadow(color: .black.opacity(showsFocusedAppearance ? 0.4 : 0), radius: showsFocusedAppearance ? 16 : 0, y: showsFocusedAppearance ? 8 : 0)
+            .scaleEffect(showsFocusedAppearance ? 1.025 : 1)
         }
         .buttonStyle(PosterCardButtonStyle())
         .focused($isFocused)
         .modifier(ExternalFocusBinding(binding: externalFocus, id: focusId))
         .focusEffectDisabledIfAvailable()
-        .animation(.easeOut(duration: 0.15), value: showsFocusedAppearance)
+        .animation(TVMotion.focusSpring, value: showsFocusedAppearance)
     }
 }

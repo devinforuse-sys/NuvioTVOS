@@ -1300,10 +1300,11 @@ struct PosterCard: View {
         return round((effectiveHomeLayout == "Compact" ? 454 : 560) * cardSizeScale)
     }
 
-    /// No ring on TV App's page: the focused card grows instead (`TVAppFocusLift`).
+    /// No harsh white ring by default: focused cards float with lift, shadow, and a soft glass rim.
+    /// Thick outline is kept only when Focus Highlighter is explicitly enabled.
     private var focusedBorderWidth: CGFloat {
-        guard showsFocusedAppearance, !tvAppPage else { return 0 }
-        return effectiveFocusHighlighter ? AppFocusOutline.emphasizedWidth : AppFocusOutline.width
+        guard showsFocusedAppearance, !tvAppPage, effectiveFocusHighlighter else { return 0 }
+        return AppFocusOutline.emphasizedWidth
     }
 
     private func reportNativeFocus(_ focused: Bool) {
@@ -1314,11 +1315,11 @@ struct PosterCard: View {
     // card, every frame a row moves, and the faint one under resting cards barely shows on
     // the dark background. On TV App's page `TVAppFocusLift` draws the shadow instead.
     private var shadowOpacity: Double {
-        showsFocusedAppearance && !tvAppPage ? 0.24 : 0
+        showsFocusedAppearance && !tvAppPage ? 0.42 : 0
     }
 
     private var shadowRadius: CGFloat {
-        showsFocusedAppearance && !tvAppPage ? 10 : 0
+        showsFocusedAppearance && !tvAppPage ? 18 : 0
     }
 
     private var titleColor: Color {
@@ -2302,17 +2303,17 @@ struct PosterGridCard: View {
             }
             .overlay(
                 shape.stroke(
-                    showsFocusedAppearance && !tvAppPage ? AppFocusOutline.color : .clear,
-                    lineWidth: focusHighlighter ? AppFocusOutline.emphasizedWidth : AppFocusOutline.width
+                    showsFocusedAppearance && !tvAppPage && focusHighlighter ? AppFocusOutline.color : .clear,
+                    lineWidth: focusHighlighter ? AppFocusOutline.emphasizedWidth : 0
                 )
             )
             // Only the focused card casts a shadow (see PosterCard).
             .shadow(
                 color: .black.opacity(
-                    showsFocusedAppearance ? (tvAppPage ? TVAppHome.focusShadowOpacity : 0.5) : 0
+                    showsFocusedAppearance ? (tvAppPage ? TVAppHome.focusShadowOpacity : 0.45) : 0
                 ),
-                radius: showsFocusedAppearance ? (tvAppPage ? TVAppHome.focusShadowRadius : 16) : 0,
-                y: showsFocusedAppearance && tvAppPage ? TVAppHome.focusShadowY : 0
+                radius: showsFocusedAppearance ? (tvAppPage ? TVAppHome.focusShadowRadius : 18) : 0,
+                y: showsFocusedAppearance ? (tvAppPage ? TVAppHome.focusShadowY : 8) : 0
             )
 
             if posterLabels || forceShowLabels {
@@ -2331,7 +2332,7 @@ struct PosterGridCard: View {
         }
         Button(action: action) {
             cardContent
-                .scaleEffect(showsFocusedAppearance ? (tvAppPage ? TVAppHome.focusScale : 1.06) : 1.0)
+                .scaleEffect(showsFocusedAppearance ? (tvAppPage ? TVAppHome.focusScale : 1.08) : 1.0)
         }
         .buttonStyle(PosterCardButtonStyle(onNativeFocusChange: { focused in
             if focused { onFocus?(meta) } else { onBlur?(meta) }
@@ -2620,9 +2621,9 @@ struct PosterCardSurface: ViewModifier {
                         shape.strokeBorder(
                             LinearGradient(
                                 colors: [
-                                    Color.white.opacity(0.55),
-                                    Color.white.opacity(0.20),
-                                    Color.white.opacity(0.35)
+                                    Color.white.opacity(0.68),
+                                    Color.white.opacity(0.14),
+                                    Color.white.opacity(0.42)
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
@@ -2630,7 +2631,7 @@ struct PosterCardSurface: ViewModifier {
                             lineWidth: 1.5
                         )
                     } else {
-                        shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 1.0)
+                        shape.strokeBorder(Color.white.opacity(0.10), lineWidth: 0.75)
                     }
                 }
         } else {

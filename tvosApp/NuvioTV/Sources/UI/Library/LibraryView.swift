@@ -1264,9 +1264,12 @@ struct LibraryItemButton: View {
                 }
                 .overlay(
                     RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous)
-                        .stroke(showsFocusedAppearance ? focusBorderColor : Color.clear, lineWidth: focusHighlighter ? AppFocusOutline.emphasizedWidth : AppFocusOutline.width)
+                        .stroke(
+                            showsFocusedAppearance && focusHighlighter ? focusBorderColor : Color.clear,
+                            lineWidth: focusHighlighter ? AppFocusOutline.emphasizedWidth : 0
+                        )
                 )
-                .shadow(color: .black.opacity(showsFocusedAppearance ? 0.5 : 0), radius: showsFocusedAppearance ? 16 : 0)
+                .shadow(color: .black.opacity(showsFocusedAppearance ? 0.45 : 0), radius: showsFocusedAppearance ? 18 : 0, y: showsFocusedAppearance ? 8 : 0)
                 
                 if posterLabels {
                     VStack(alignment: .leading, spacing: 3) {
@@ -1281,7 +1284,7 @@ struct LibraryItemButton: View {
                     .frame(width: LibraryGridMetrics.scaledWidth(cardSizeScale), alignment: .leading)
                 }
             }
-            .scaleEffect(showsFocusedAppearance ? 1.06 : 1.0)
+            .scaleEffect(showsFocusedAppearance ? 1.08 : 1.0)
         }
         .buttonStyle(PosterCardButtonStyle())
         .focused($isFocused)
@@ -1383,8 +1386,9 @@ struct SourceModeChip: View {
                 .modifier(GlassChipBackground(filled: isSelected || focused))
                 .overlay(
                     Capsule()
-                        .strokeBorder(focused ? AppFocusOutline.color : .clear, lineWidth: focused ? AppFocusOutline.width : 0)
+                        .strokeBorder(focused ? Color.white.opacity(0.45) : .clear, lineWidth: focused ? 1.5 : 0)
                 )
+                .shadow(color: .black.opacity(focused ? 0.35 : 0), radius: focused ? 12 : 0, y: focused ? 6 : 0)
         }
         .buttonStyle(PosterCardButtonStyle())
         .focused($focused)

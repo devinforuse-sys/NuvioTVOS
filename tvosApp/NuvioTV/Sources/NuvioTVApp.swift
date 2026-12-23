@@ -6643,7 +6643,7 @@ private struct TVMainTabSettings: Equatable {
             discoverLocation: defaults.string(forKey: SettingsKey.discoverLocation) ?? "Search",
             showCalendarTab: defaults.object(forKey: SettingsKey.showCalendarTab) as? Bool ?? true,
             showSurpriseMeTab: defaults.object(forKey: SettingsKey.showSurpriseMeTab) as? Bool ?? false,
-            useTopNavigation: defaults.object(forKey: SettingsKey.useTopNavigation) as? Bool ?? false,
+            useTopNavigation: defaults.object(forKey: SettingsKey.useTopNavigation) as? Bool ?? true,
             useNuvioRail: defaults.object(forKey: SettingsKey.useNuvioRail) as? Bool ?? false,
             doubleBackToExit: defaults.object(forKey: SettingsKey.doubleBackToExit) as? Bool ?? false,
             showWatchPartyTab: defaults.object(forKey: SettingsKey.showWatchPartyTab) as? Bool ?? true,
@@ -6678,7 +6678,7 @@ private struct TVMainTabSettingsObserver: View {
     @AppStorage(SettingsKey.discoverLocation) private var discoverLocation = "Search"
     @AppStorage(SettingsKey.showCalendarTab) private var showCalendarTab = true
     @AppStorage(SettingsKey.showSurpriseMeTab) private var showSurpriseMeTab = false
-    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = false
+    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = true
     @AppStorage(SettingsKey.useNuvioRail) private var useNuvioRail = false
     @AppStorage(SettingsKey.doubleBackToExit) private var doubleBackToExit = false
     @AppStorage(SettingsKey.showWatchPartyTab) private var showWatchPartyTab = true
@@ -9023,16 +9023,16 @@ private struct TVHomeSettingsSnapshot: Equatable {
             upNextFromFurthestEpisode: bool(SettingsKey.upNextFromFurthestEpisode, true),
             showUnairedNextUp: bool(SettingsKey.showUnairedNextUp, true),
             smoothFocus: bool(SettingsKey.smoothFocus, true),
-            homeLayout: string(SettingsKey.homeLayout, "Modern"),
-            tvAppPageAppearance: string(SettingsKey.tvAppPageAppearance, TVAppHome.PageAppearance.light.rawValue),
-            useTopNavigation: bool(SettingsKey.useTopNavigation, false),
+            homeLayout: string(SettingsKey.homeLayout, TVAppHome.layout),
+            tvAppPageAppearance: string(SettingsKey.tvAppPageAppearance, TVAppHome.PageAppearance.dark.rawValue),
+            useTopNavigation: bool(SettingsKey.useTopNavigation, true),
             gridRows: TVHomeLayout.effectiveGridRows(
                 defaults.object(forKey: SettingsKey.gridRows) as? Int ?? TVHomeGridLayout.defaultRows,
-                layout: string(SettingsKey.homeLayout, "Modern")
+                layout: string(SettingsKey.homeLayout, TVAppHome.layout)
             ),
             gridItemsPerRow: TVHomeLayout.effectiveGridItemsPerRow(
                 defaults.object(forKey: SettingsKey.gridItemsPerRow) as? Int ?? TVHomeGridLayout.defaultItemsPerRow,
-                layout: string(SettingsKey.homeLayout, "Modern")
+                layout: string(SettingsKey.homeLayout, TVAppHome.layout)
             ),
             heroCatalogsData: defaults.data(forKey: SettingsKey.heroCatalogs) ?? Data(),
             posterLabels: bool(SettingsKey.posterLabels, false),
@@ -9085,9 +9085,9 @@ private struct TVHomeSettingsObserver: View {
     @AppStorage(SettingsKey.upNextFromFurthestEpisode) private var upNextFromFurthestEpisode = true
     @AppStorage(SettingsKey.showUnairedNextUp) private var showUnairedNextUp = true
     @AppStorage(SettingsKey.smoothFocus) private var smoothFocus = true
-    @AppStorage(SettingsKey.homeLayout) private var homeLayout = "Modern"
-    @AppStorage(SettingsKey.tvAppPageAppearance) private var tvAppPageAppearance = TVAppHome.PageAppearance.light.rawValue
-    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = false
+    @AppStorage(SettingsKey.homeLayout) private var homeLayout = TVAppHome.layout
+    @AppStorage(SettingsKey.tvAppPageAppearance) private var tvAppPageAppearance = TVAppHome.PageAppearance.dark.rawValue
+    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = true
     @AppStorage(SettingsKey.gridRows) private var storedGridRows = TVHomeGridLayout.defaultRows
     @AppStorage(SettingsKey.gridItemsPerRow) private var storedGridItemsPerRow = TVHomeGridLayout.defaultItemsPerRow
     private var gridRows: Int { TVHomeLayout.effectiveGridRows(storedGridRows, layout: homeLayout) }
