@@ -980,7 +980,7 @@ struct ContentView: View {
                         if authManager.isAuthenticated {
                             syncManager.beginPostLoginSync()
                         }
-                        withAnimation(.easeInOut(duration: 0.28)) {
+                        withAnimation(TVMotion.pageOpen) {
                             awaitingPostLoginSync = syncManager.isPullingAccountProfiles
                             activeScreen = .profileSelection
                         }
@@ -1032,7 +1032,7 @@ struct ContentView: View {
                         .onReceive(profileViewModel.profileChosen) { _ in
                             selectedTab = .home
                             beginProfileGate()
-                            withAnimation(.easeInOut(duration: 0.28)) {
+                            withAnimation(TVMotion.pageOpen) {
                                 activeScreen = .main
                             }
                             resumePendingDeepLinkIfPossible()
@@ -1601,11 +1601,11 @@ struct ContentView: View {
         case let .player(_, meta, subtitle, _, _, _):
             dismissPlayer(meta: meta, subtitle: subtitle, protectsBackHandoff: true)
         case .cloudLibrary:
-            withAnimation(.easeInOut(duration: 0.24)) {
+            withAnimation(TVMotion.pageClose) {
                 activeScreen = .main
             }
         case .productionBrowse:
-            withAnimation(.easeInOut(duration: 0.24)) {
+            withAnimation(TVMotion.pageClose) {
                 if let ret = productionBrowseReturn {
                     pendingDetailsFocusRequest = ret
                     activeScreen = .details(id: ret.id, type: ret.type)
@@ -1655,7 +1655,7 @@ struct ContentView: View {
         TVHomeDebugTrace.log(
             "details.leave backStackRemaining=\(detailsBackStack.count) returnDest=\(detailsReturnDestination)"
         )
-        withAnimation(.easeInOut(duration: 0.24)) {
+        withAnimation(TVMotion.pageClose) {
             switch detailsBackStack.popLast() {
             case let .details(previous):
                 activeScreen = .details(id: previous.id, type: previous.type)
@@ -4074,7 +4074,7 @@ struct ContentView: View {
                     resumeFrom: resumeFrom,
                     startupBenchmarkToken: playbackStartupBenchmarkToken
                 )
-                .transition(.leavingScreen)
+                .transition(.tvOSPlayer)
                 .onDisappear {
                     detailsDidDisappearGeneration &+= 1
                 }
@@ -4095,6 +4095,7 @@ struct ContentView: View {
                 )
                 .ignoresSafeArea()
                 .id(id)
+                .transition(.tvOSPlayer)
                 .onDisappear {
                     detailsDidDisappearGeneration &+= 1
                 }
@@ -4122,7 +4123,7 @@ struct ContentView: View {
                     company: company,
                     onSelect: { title in
                         CinemetaCatalogRepository.cacheCatalogMetadata(title.asMeta)
-                        withAnimation(.easeInOut(duration: 0.28)) {
+                        withAnimation(TVMotion.pageOpen) {
                             if let ret = productionBrowseReturn {
                                 // Keep the originating Details screen in the
                                 // same navigation chain. Otherwise backing out
@@ -4138,7 +4139,7 @@ struct ContentView: View {
                         }
                     },
                     onBack: {
-                        withAnimation(.easeInOut(duration: 0.24)) {
+                        withAnimation(TVMotion.pageClose) {
                             if let ret = productionBrowseReturn {
                                 pendingDetailsFocusRequest = ret
                                 activeScreen = .details(id: ret.id, type: ret.type)
@@ -4163,7 +4164,7 @@ struct ContentView: View {
                     person: person,
                     onSelect: { title in
                         CinemetaCatalogRepository.cacheCatalogMetadata(title.asMeta)
-                        withAnimation(.easeInOut(duration: 0.28)) {
+                        withAnimation(TVMotion.pageOpen) {
                             detailsBackStack.append(.personBrowse(person))
                             activeScreen = .details(id: title.id, type: title.type)
                         }
@@ -7041,7 +7042,7 @@ private struct TVMainTabView: View {
                 if let onNavigateToLibraryDetails {
                     onNavigateToLibraryDetails(contentId, contentType, watchedContext)
                 } else {
-                    withAnimation(.easeInOut(duration: 0.28)) {
+                    withAnimation(TVMotion.pageOpen) {
                         onNavigateToDetails(contentId, contentType)
                     }
                 }

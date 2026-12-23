@@ -6604,6 +6604,8 @@ struct TvDetailsContent: View {
                         }
                     }
                     .opacity(isContentRevealed ? 1 : 0)
+                    .offset(y: isContentRevealed ? 0 : 22)
+                    .scaleEffect(isContentRevealed ? 1.0 : 0.985)
                     .onAppear {
                         guard !isContentRevealed else { return }
                         // Back to a card (from a person's or a title's page): the content is
@@ -6613,7 +6615,7 @@ struct TvDetailsContent: View {
                             isContentRevealed = true
                             return
                         }
-                        withAnimation(.easeOut(duration: 0.28)) { isContentRevealed = true }
+                        withAnimation(TVMotion.contentReveal) { isContentRevealed = true }
                     }
 
                     if isFullscreenTrailerPresented, let fullscreenPlayer = trailerPlayer {

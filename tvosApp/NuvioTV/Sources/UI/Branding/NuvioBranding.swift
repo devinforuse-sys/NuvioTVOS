@@ -436,7 +436,7 @@ struct LaunchSplashOverlay: View {
             .ignoresSafeArea()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-            .transition(.opacity)
+            .transition(reduceMotion ? .opacity : .tvOSSplash)
             .task {
                 let clock = ContinuousClock()
                 let start = clock.now
@@ -451,8 +451,8 @@ struct LaunchSplashOverlay: View {
                     try? await Task.sleep(for: .milliseconds(50))
                 }
                 if waitedForApp { try? await Task.sleep(for: LaunchSplashGate.settleAfterCover) }
-                withAnimation(.easeOut(duration: 0.35)) { visible = false }
-                try? await Task.sleep(for: .milliseconds(400))
+                withAnimation(reduceMotion ? .easeOut(duration: 0.25) : TVMotion.splashDismiss) { visible = false }
+                try? await Task.sleep(for: .milliseconds(460))
                 hasAppliedLaunchIcon = true
                 NuvioBranding.applyIcon()
             }

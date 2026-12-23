@@ -10,15 +10,7 @@ extension AnyTransition {
     /// removed from the hierarchy"). Going back from Details to Home crashed this way now and
     /// then. Disabled, the leaving screen gives up focus at once, before it is removed.
     static var leavingScreen: AnyTransition {
-        .asymmetric(
-            insertion: .opacity,
-            removal: .opacity.combined(
-                with: .modifier(
-                    active: LeavingScreenModifier(isLeaving: true),
-                    identity: LeavingScreenModifier(isLeaving: false)
-                )
-            )
-        )
+        .tvOSPage
     }
 
     /// Details comes in without fading: its backdrop covers Home at once and only its content
@@ -26,15 +18,7 @@ extension AnyTransition {
     /// dark background showed through, a blink. It leaves as `leavingScreen` does (going back
     /// to Home, after Home has caught up: see `ContentView.leaveDetails`).
     static var steadyDetailsScreen: AnyTransition {
-        .asymmetric(
-            insertion: .identity,
-            removal: .opacity.combined(
-                with: .modifier(
-                    active: LeavingScreenModifier(isLeaving: true),
-                    identity: LeavingScreenModifier(isLeaving: false)
-                )
-            )
-        )
+        .tvOSDetails
     }
 }
 

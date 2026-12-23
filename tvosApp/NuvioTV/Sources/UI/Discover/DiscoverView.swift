@@ -404,7 +404,7 @@ struct DiscoverSection: View {
                 Color.clear.frame(height: 60)
             }
             .onChange(of: scrollToTopGeneration) { _, _ in
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(TVMotion.filterChange) {
                     proxy.scrollTo("discover-grid-top", anchor: .top)
                 }
             }
@@ -527,7 +527,7 @@ struct FilterMenu<MenuContent: View>: View {
             .modifier(ExternalFocusBinding(binding: externalFocus, id: focusValue))
             .focusEffectDisabledIfAvailable()
             .scaleEffect(focused ? 1.05 : 1.0)
-            .animation(.easeOut(duration: 0.14), value: focused)
+            .animation(TVMotion.focusSpring, value: focused)
             .confirmationDialog(label, isPresented: $showOptions, titleVisibility: .visible, actions: menu)
             .onChange(of: focused) { _, isFocused in onFocusChange?(isFocused) }
     }
@@ -659,7 +659,7 @@ private struct DiscoverCard: View {
         .animation(
             smoothFocus
                 ? (AppleTVCapability.current.supportsLiquidGlass
-                    ? .spring(response: 0.28, dampingFraction: 0.75)
+                    ? TVMotion.focusSpring
                     : .easeOut(duration: 0.14))
                 : nil,
             value: showsFocusedAppearance

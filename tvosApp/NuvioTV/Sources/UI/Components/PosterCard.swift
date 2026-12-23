@@ -2364,7 +2364,7 @@ struct PosterGridCard: View {
         .animation(
             smoothFocus
                 ? (AppleTVCapability.current.supportsLiquidGlass
-                    ? .spring(response: 0.28, dampingFraction: 0.75)
+                    ? TVMotion.focusSpring
                     : .easeOut(duration: 0.14))
                 : nil,
             value: showsFocusedAppearance
@@ -4808,11 +4808,11 @@ struct PosterCardButtonStyle: ButtonStyle {
             }
             #endif
             #if os(tvOS)
-            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
             #else
             .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
             #endif
-            .animation(.easeInOut(duration: 0.2), value: configuration.isPressed)
+            .animation(TVMotion.pressSpring, value: configuration.isPressed)
     }
 }
 

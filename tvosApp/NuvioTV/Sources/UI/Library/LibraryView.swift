@@ -357,7 +357,7 @@ public struct LibraryView: View {
                                 isSelected: sourceMode == mode
                             ) {
                                 if sourceMode != mode {
-                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                    withAnimation(TVMotion.filterChange) {
                                         sourceMode = mode
                                     }
                                     if mode == .cloud {
@@ -1304,7 +1304,7 @@ struct LibraryItemButton: View {
         .animation(
             smoothFocus
                 ? (AppleTVCapability.current.supportsLiquidGlass
-                    ? .spring(response: 0.28, dampingFraction: 0.75)
+                    ? TVMotion.focusSpring
                     : .easeOut(duration: 0.14))
                 : nil,
             value: showsFocusedAppearance
@@ -1390,6 +1390,6 @@ struct SourceModeChip: View {
         .focused($focused)
         .focusEffectDisabledIfAvailable()
         .scaleEffect(focused ? 1.05 : 1.0)
-        .animation(.easeOut(duration: 0.14), value: focused)
+        .animation(TVMotion.focusSpring, value: focused)
     }
 }
