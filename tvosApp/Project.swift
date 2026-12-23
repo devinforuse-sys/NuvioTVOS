@@ -241,6 +241,7 @@ let topShelfTarget: Target = .target(
         "TopShelf/**/*.swift",
         // Shared with the app target today. The Phase 2 module split moves
         // this into a framework both targets link instead of double-compiling.
+        "NuvioTV/Sources/Core/TMDB/HighResolutionArtworkURL.swift",
         "NuvioTV/Sources/Core/TopShelf/TopShelfFeed.swift",
         "NuvioTV/Sources/Core/TopShelf/TopShelfLayout.swift",
         "NuvioTV/Sources/Core/TopShelf/TopShelfTrailers.swift",

@@ -2182,7 +2182,7 @@ final class CinemetaCatalogRepository: CatalogRepository {
             id: id,
             name: Self.fallbackTitle(forId: id),
             description: nil,
-            posterUrl: resolvedId.hasPrefix("tt") ? "https://images.metahub.space/poster/small/\(resolvedId)/img" : nil,
+            posterUrl: resolvedId.hasPrefix("tt") ? "https://images.metahub.space/poster/large/\(resolvedId)/img" : nil,
             backgroundUrl: nil,
             logoUrl: nil,
             imdbId: resolvedId.hasPrefix("tt") ? resolvedId : nil,
@@ -5720,7 +5720,7 @@ enum MetadataFallbackResolver {
     static let defaultTimeoutSeconds: TimeInterval = 1.5
 
     static func metahubFallbackPosterURL(for imdbID: String) -> String {
-        "https://images.metahub.space/poster/small/\(imdbID)/img"
+        "https://images.metahub.space/poster/large/\(imdbID)/img"
     }
 
     static func ensurePosterIfIMDbPresent(_ meta: NuvioMeta) -> NuvioMeta {

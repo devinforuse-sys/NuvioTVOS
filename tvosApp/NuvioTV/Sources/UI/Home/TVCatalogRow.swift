@@ -536,7 +536,7 @@ enum TVHomeVerticalScroll {
 /// frame on the main thread, and stall with whatever else a move costs there (the focused card,
 /// the hero, rows being built).
 enum TVScrollMove {
-    static let duration: TimeInterval = 0.36
+    static let duration: TimeInterval = 0.52
 
     static func move(
         _ scrollView: UIScrollView,
@@ -552,7 +552,7 @@ enum TVScrollMove {
         UIView.animate(
             withDuration: duration,
             delay: 0,
-            usingSpringWithDamping: 1,
+            usingSpringWithDamping: 0.94,
             initialSpringVelocity: 0,
             options: [.beginFromCurrentState, .allowUserInteraction]
         ) {

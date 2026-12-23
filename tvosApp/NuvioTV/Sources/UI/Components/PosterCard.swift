@@ -3209,13 +3209,19 @@ actor PosterArtworkCache {
     private var activeRevalidations: Set<URL> = []
 
     private nonisolated static func memoryKey(for url: URL, maxPixelSize: Int) -> NSString {
-        let boundedPixelSize = min(max(maxPixelSize, 160), 1400)
+        let boundedPixelSize = min(max(maxPixelSize, 160), 1920)
         return "\(url.absoluteString)#\(boundedPixelSize)" as NSString
     }
 
     /// The decoded poster when it is already in memory, at once: never loads.
     nonisolated func cachedImage(for url: URL, maxPixelSize: Int) -> UIImage? {
-        cache.object(forKey: Self.memoryKey(for: url, maxPixelSize: maxPixelSize))
+        let bounded = min(max(maxPixelSize, 160), 1920)
+        for candidate in HighResolutionArtworkURL.posterCandidates(for: url, targetPixelSize: bounded) {
+            if let hit = cache.object(forKey: Self.memoryKey(for: candidate, maxPixelSize: bounded)) {
+                return hit
+            }
+        }
+        return cache.object(forKey: Self.memoryKey(for: url, maxPixelSize: bounded))
     }
 
     init() {
@@ -3526,53 +3532,62 @@ actor PosterArtworkCache {
     }
 
     func image(for url: URL, maxPixelSize: Int) async -> UIImage? {
-        let boundedPixelSize = min(max(maxPixelSize, 160), 1400)
-        let key = Self.memoryKey(for: url, maxPixelSize: maxPixelSize)
+        let boundedPixelSize = min(max(maxPixelSize, 160), 1920)
+        let candidates = HighResolutionArtworkURL.posterCandidates(for: url, targetPixelSize: boundedPixelSize)
+        let primaryURL = candidates.first ?? url
+        let key = Self.memoryKey(for: primaryURL, maxPixelSize: boundedPixelSize)
 
-        if let cached = cache.object(forKey: key) {
-            if let record = memoryRecordsByURL[url],
-               PosterArtworkCachePolicy.shouldTrackRevalidation(url: url, metadata: record.metadata),
-               !PosterArtworkCachePolicy.isDiskEntryFresh(
-                   url: url,
-                   metadata: record.metadata,
-                   fileModified: record.metadata?.validatedAt,
-                   now: Date()
-               ) {
-                scheduleRevalidation(
-                    url: url,
-                    maxPixelSize: boundedPixelSize,
-                    key: key,
-                    previousData: nil,
-                    previousMetadata: record.metadata
-                )
+        for candidate in candidates {
+            let candidateKey = Self.memoryKey(for: candidate, maxPixelSize: boundedPixelSize)
+            if let cached = cache.object(forKey: candidateKey) {
+                if let record = memoryRecordsByURL[candidate],
+                   PosterArtworkCachePolicy.shouldTrackRevalidation(url: candidate, metadata: record.metadata),
+                   !PosterArtworkCachePolicy.isDiskEntryFresh(
+                       url: candidate,
+                       metadata: record.metadata,
+                       fileModified: record.metadata?.validatedAt,
+                       now: Date()
+                   ) {
+                    scheduleRevalidation(
+                        url: candidate,
+                        maxPixelSize: boundedPixelSize,
+                        key: candidateKey,
+                        previousData: nil,
+                        previousMetadata: record.metadata
+                    )
+                }
+                return cached
             }
-            return cached
         }
 
         if let task = inFlight[key as String] {
             return await task.value
         }
 
-        let task = Task.detached(priority: .utility) { () -> (image: UIImage, metadata: PosterHTTPCacheMetadata?, needsRevalidation: Bool, diskData: Data?)? in
-            // Disk before network (Stale-While-Revalidate). The bytes are keyed by URL alone,
-            // so one stored poster serves every size a card asks for.
-            if let stored = await PosterDiskCache.shared.data(for: url),
-               let image = await PosterDecodeLimiter.shared.image(
-                   from: stored.data,
-                   maxPixelSize: boundedPixelSize
-               ) {
-                let needsRevalidation = !stored.isFresh
-                    && PosterArtworkCachePolicy.shouldTrackRevalidation(url: url, metadata: stored.metadata)
-                return (image, stored.metadata, needsRevalidation, stored.data)
+        let task = Task.detached(priority: .utility) { () -> (url: URL, image: UIImage, metadata: PosterHTTPCacheMetadata?, needsRevalidation: Bool, diskData: Data?)? in
+            // Disk before network (Stale-While-Revalidate). Check upgraded candidate first, then fallback URLs.
+            for candidate in candidates {
+                if let stored = await PosterDiskCache.shared.data(for: candidate),
+                   let image = await PosterDecodeLimiter.shared.image(
+                       from: stored.data,
+                       maxPixelSize: boundedPixelSize
+                   ) {
+                    let needsRevalidation = !stored.isFresh
+                        && PosterArtworkCachePolicy.shouldTrackRevalidation(url: candidate, metadata: stored.metadata)
+                    return (candidate, image, stored.metadata, needsRevalidation, stored.data)
+                }
             }
 
-            guard let downloaded = await downloadPosterResult(url: url) else { return nil }
-            await PosterDiskCache.shared.store(downloaded.data, metadata: downloaded.metadata, for: url)
-            guard let image = await PosterDecodeLimiter.shared.image(
-                from: downloaded.data,
-                maxPixelSize: boundedPixelSize
-            ) else { return nil }
-            return (image, downloaded.metadata, false, nil)
+            for candidate in candidates {
+                guard let downloaded = await downloadPosterResult(url: candidate) else { continue }
+                await PosterDiskCache.shared.store(downloaded.data, metadata: downloaded.metadata, for: candidate)
+                guard let image = await PosterDecodeLimiter.shared.image(
+                    from: downloaded.data,
+                    maxPixelSize: boundedPixelSize
+                ) else { continue }
+                return (candidate, image, downloaded.metadata, false, nil)
+            }
+            return nil
         }
 
         inFlight[key as String] = Task { await task.value?.image }
@@ -3580,17 +3595,18 @@ actor PosterArtworkCache {
         inFlight[key as String] = nil
 
         if let result {
-            insertMemoryImage(result.image, for: url, key: key)
+            let resolvedKey = Self.memoryKey(for: result.url, maxPixelSize: boundedPixelSize)
+            insertMemoryImage(result.image, for: result.url, key: resolvedKey)
             recordMemoryMetadata(
-                for: url,
+                for: result.url,
                 maxPixelSize: boundedPixelSize,
                 metadata: result.metadata
             )
             if result.needsRevalidation {
                 scheduleRevalidation(
-                    url: url,
+                    url: result.url,
                     maxPixelSize: boundedPixelSize,
-                    key: key,
+                    key: resolvedKey,
                     previousData: result.diskData,
                     previousMetadata: result.metadata
                 )

@@ -725,8 +725,8 @@ enum AniListService {
     static func metahubArtwork(imdbID: String) -> (logo: URL, background: URL)? {
         let id = imdbID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard id.hasPrefix("tt"), id.count > 2, id.dropFirst(2).allSatisfy(\.isNumber),
-              let logo = URL(string: "https://images.metahub.space/logo/medium/\(id)/img"),
-              let background = URL(string: "https://images.metahub.space/background/medium/\(id)/img") else { return nil }
+              let logo = URL(string: "https://images.metahub.space/logo/large/\(id)/img"),
+              let background = URL(string: "https://images.metahub.space/background/large/\(id)/img") else { return nil }
         return (logo, background)
     }
 

@@ -178,7 +178,7 @@ struct RelatedTitle: Identifiable, Equatable {
     private static func cinemetaPosterURL(for id: String) -> String? {
         let imdbID = id.split(separator: ":", maxSplits: 1).first.map(String.init) ?? id
         guard imdbID.hasPrefix("tt") else { return nil }
-        return "https://images.metahub.space/poster/small/\(imdbID)/img"
+        return "https://images.metahub.space/poster/large/\(imdbID)/img"
     }
 
     private var resolvedPosterURL: String? {
@@ -645,8 +645,8 @@ enum TmdbDetailsService {
             id: decoded.id,
             name: collectionName,
             overview: decoded.overview?.trimmingCharacters(in: .whitespacesAndNewlines),
-            posterURL: imageURL(decoded.posterPath, size: "w500"),
-            backdropURL: imageURL(decoded.backdropPath, size: "w1280"),
+            posterURL: imageURL(decoded.posterPath, size: "w780"),
+            backdropURL: imageURL(decoded.backdropPath, size: "original"),
             items: items
         )
 
@@ -808,7 +808,7 @@ enum TmdbDetailsService {
                 title: epName,
                 season: epSeason,
                 episode: epNum,
-                thumbnail: imageURL(ep.stillPath, size: "w500"),
+                thumbnail: imageURL(ep.stillPath, size: "w780"),
                 overview: epOverview,
                 released: nonEmpty(ep.airDate),
                 rating: ratingStr
@@ -908,12 +908,12 @@ enum TmdbDetailsService {
         let localizedGenres = details.genres?
             .compactMap { nonEmpty($0.name) }
             .nilIfEmpty
-        let tmdbPosterURL = useArtwork ? imageURL(details.posterPath, size: "w500") : nil
-        let tmdbBackgroundURL = useArtwork ? imageURL(details.backdropPath, size: "w1280") : nil
+        let tmdbPosterURL = useArtwork ? imageURL(details.posterPath, size: "w780") : nil
+        let tmdbBackgroundURL = useArtwork ? imageURL(details.backdropPath, size: "original") : nil
         let tmdbLogoPath = useArtwork
             ? preferredLogoPath(from: details.images?.logos)
             : nil
-        let tmdbLogoURL = imageURL(tmdbLogoPath, size: "w500")
+        let tmdbLogoURL = imageURL(tmdbLogoPath, size: "original")
 
         let keepAddonArtwork = meta.isFromAddon == true
         let resolvedBackground = (keepAddonArtwork && nonEmpty(meta.backgroundUrl) != nil)
@@ -974,8 +974,8 @@ enum TmdbDetailsService {
         }
         guard isEnabled, apiKey != nil, useArtwork, tmdbId > 0,
               let details = await fetchLocalizedDetails(tmdbId: tmdbId, mediaType: mediaType) else { return nil }
-        let background = imageURL(details.backdropPath, size: "w1280")
-        let logo = imageURL(preferredLogoPath(from: details.images?.logos), size: "w500")
+        let background = imageURL(details.backdropPath, size: "original")
+        let logo = imageURL(preferredLogoPath(from: details.images?.logos), size: "original")
         guard background != nil || logo != nil else { return nil }
         return (background, logo)
     }
@@ -1390,8 +1390,8 @@ enum TmdbDetailsService {
             : (defaultType == "series" ? "tv" : "movie")
         let nuvioType = mediaType == "tv" ? "series" : "movie"
         let year = (item.releaseDate ?? item.firstAirDate).flatMap { String($0.prefix(4)) }
-        let poster = imageURL(item.posterPath, size: "w500")
-            ?? imageURL(item.backdropPath, size: "w780")
+        let poster = imageURL(item.posterPath, size: "w780")
+            ?? imageURL(item.backdropPath, size: "w1280")
 
         return RelatedTitle(
             id: "tmdb:\(item.id)",
@@ -1401,7 +1401,7 @@ enum TmdbDetailsService {
             year: year,
             rating: item.voteAverage.flatMap { $0 > 0 ? $0 : nil },
             overview: item.overview?.trimmingCharacters(in: .whitespacesAndNewlines),
-            backdropURL: imageURL(item.backdropPath, size: "w1280")
+            backdropURL: imageURL(item.backdropPath, size: "original")
         )
     }
 
@@ -2232,8 +2232,8 @@ extension TmdbDetailsService {
                 id: "tmdb:\(item.id)",
                 name: name,
                 description: item.overview?.trimmingCharacters(in: .whitespacesAndNewlines),
-                posterUrl: imageURL(item.posterPath, size: "w500"),
-                backgroundUrl: imageURL(item.backdropPath, size: "w1280"),
+                posterUrl: imageURL(item.posterPath, size: "w780"),
+                backgroundUrl: imageURL(item.backdropPath, size: "original"),
                 tmdbId: item.id,
                 type: type,
                 year: (item.releaseDate ?? item.firstAirDate).flatMap { Int($0.prefix(4)) },

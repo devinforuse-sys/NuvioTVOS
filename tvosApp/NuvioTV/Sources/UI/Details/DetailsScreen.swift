@@ -6272,7 +6272,7 @@ struct TvDetailsContent: View {
                 guard focusRestoreAttemptTarget == nil else { return }
                 if focusedDetailsSection != .comments {
                     focusedDetailsSection = .comments
-                    withAnimation(.easeOut(duration: TvDetailsScrollTiming.duration)) {
+                    withAnimation(TVMotion.pageOpen) {
                         scrollProxy.scrollTo(TvDetailsScrollID.commentsSection, anchor: .top)
                     }
                 } else {
@@ -7048,7 +7048,7 @@ struct TvDetailsContent: View {
         let section = detailsSection(for: target)
         focusedDetailsSection = section
         moveDetails(to: section)
-        withAnimation(.easeOut(duration: TvDetailsScrollTiming.duration)) {
+        withAnimation(TVMotion.pageOpen) {
             scrollProxy.scrollTo(scrollID(for: section), anchor: .top)
         }
         if focusRestoreSectionIsMounted {
@@ -7636,7 +7636,7 @@ struct TvDetailsContent: View {
 }
 
 private enum TvDetailsScrollTiming {
-    static let duration = 0.3
+    static let duration = 0.52
 }
 
 /// Keeps a Details section as it was while `key` stays the same. A move between sections
@@ -8149,9 +8149,9 @@ private struct TvDetailsActionRow: View {
     private var isTVApp: Bool { TVAppHome.isActive(homeLayout) }
 
     var body: some View {
-        // TV App skips `GlassEffectContainer` (matching the hero slideshow) so moving focus
-        // across 6–10 buttons doesn't re-morph every button's live glass shader together.
-        OptionalGlassControlsContainer(enabled: !isTVApp, spacing: 12) {
+        // Share one unified Liquid Glass lighting pass across the row while keeping spacing (8)
+        // smaller than the 20pt button gap so each button stays a distinct Apple TV pill.
+        OptionalGlassControlsContainer(enabled: true, spacing: 8) {
             HStack(spacing: 20) {
                 TvDetailsActionButton(
                     title: playTitle,
@@ -9043,26 +9043,35 @@ private struct TvDetailsActionButton: View {
             .padding(.horizontal, horizontalPadding)
             .frame(minWidth: showsTitle && isPrimary ? mainMinWidth : side, maxWidth: showsTitle ? nil : side, minHeight: side)
             .frame(height: side)
-            // TV App's resting glass is nearly black so it doesn't lighten the backdrop.
-            .background(Color.black.opacity(isTVApp && !isFilled ? 0.5 : 0), in: Capsule())
             // While the button grows or shrinks, its title stays inside it.
             .clipShape(Capsule())
-            // Only the focused button is white, so the white button is always where focus is.
-            // TV App fills the main button with light grey and the round ones with white.
+            // Only the focused button fills white so focus is unmistakable;
+            // TV App fills the main button with soft light grey and round ones with white.
             .modifier(TvDetailsActionBackground(
                 filled: isFilled,
-                fill: isTVApp && isPrimary ? Color(white: 0.9) : .white
+                fill: isTVApp && isPrimary ? Color(white: 0.92) : .white
             ))
             .overlay {
-                if isTVApp {
-                    Capsule()
-                        .strokeBorder(Color.white.opacity(isFilled ? 0 : 0.1), lineWidth: 1.5)
+                if !isFilled {
+                    if #available(tvOS 26.0, *), AppleTVCapability.current.supportsLiquidGlass {
+                        EmptyView()
+                    } else {
+                        Capsule()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.38), Color.white.opacity(0.06), Color.white.opacity(0.20)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 0.75
+                            )
+                    }
                 }
             }
             .shadow(
-                color: .black.opacity(isFocused ? 0.35 : 0),
-                radius: isTVApp ? 18 : (isFocused ? 18 : 0),
-                y: isTVApp ? 8 : (isFocused ? 8 : 0)
+                color: .black.opacity(isFocused ? 0.38 : 0.14),
+                radius: isFocused ? 20 : 8,
+                y: isFocused ? 10 : 4
             )
             .animation(
                 isTVApp ? .easeOut(duration: TVAppHeroButtonLook.fillDuration(isFilled: isFilled)) : nil,
@@ -9146,21 +9155,27 @@ struct TvDetailsActionBackground: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(tvOS 26.0, *), AppleTVCapability.current.supportsLiquidGlass {
-            // Filled, the white covers the glass, so the glass is turned off. `.identity` draws
-            // no glass and keeps this the same view.
+            // Filled, the light pill covers the glass, so the glass turns off via `.identity`.
+            // At rest, real refractive Liquid Glass with a light optical tint preserves live backdrop
+            // glow and caustics while keeping white glyphs crisp over bright scenes.
             content
-                .background(fill.opacity(filled ? 1 : 0), in: Capsule())
-                .glassEffect(filled || !glassAtRest ? Glass.identity : Glass.regular.interactive(), in: Capsule())
+                .background(fill.opacity(filled ? 0.96 : 0), in: Capsule())
+                .glassEffect(
+                    filled || !glassAtRest
+                        ? Glass.identity
+                        : Glass.regular.tint(Color.black.opacity(0.14)).interactive(),
+                    in: Capsule()
+                )
         } else if glassAtRest {
             content
-                .background(fill.opacity(filled ? 1 : 0), in: Capsule())
+                .background(fill.opacity(filled ? 0.96 : 0), in: Capsule())
                 .background(.ultraThinMaterial, in: Capsule())
-                .background(Color.black.opacity(filled ? 0 : 0.30), in: Capsule())
+                .background(Color.black.opacity(filled ? 0 : 0.18), in: Capsule())
         } else {
             // A button keeps glassAtRest for its life, so this branch never swaps with the one
             // above on the same button.
             content
-                .background(fill.opacity(filled ? 1 : 0), in: Capsule())
+                .background(fill.opacity(filled ? 0.96 : 0), in: Capsule())
         }
     }
 }
@@ -13890,15 +13905,24 @@ struct TvDetailsGlassBackground<S: InsettableShape>: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if filled {
-            // Solid white leaves no glass to see, so none is drawn.
-            content.background(Color.white, in: shape)
+            content.background(Color.white.opacity(0.96), in: shape)
         } else if #available(tvOS 26.0, *), AppleTVCapability.current.supportsLiquidGlass, !onGlassPanel {
             content
-                .glassEffect(.regular, in: shape)
+                .glassEffect(.regular.tint(Color.black.opacity(0.12)), in: shape)
         } else {
             content
                 .background(.ultraThinMaterial, in: shape)
-                .background(Color.black.opacity(0.30), in: shape)
+                .background(Color.black.opacity(0.16), in: shape)
+                .overlay {
+                    shape.strokeBorder(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.32), Color.white.opacity(0.06), Color.white.opacity(0.18)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.75
+                    )
+                }
         }
     }
 }

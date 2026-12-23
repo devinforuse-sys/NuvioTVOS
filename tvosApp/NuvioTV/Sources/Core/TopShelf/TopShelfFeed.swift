@@ -855,29 +855,7 @@ public enum TopShelfFeedStore {
     /// given. Catalogs hand out mid-size artwork (TMDB w1280, Cinemeta
     /// "medium"), which a full-screen 4K shelf shows soft.
     static func highResolutionCandidates(for text: String) -> [URL] {
-        guard let url = URL(string: text) else { return [] }
-        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let host = components.host?.lowercased() else { return [url] }
-        var parts = components.path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-        switch host {
-        case "image.tmdb.org":
-            // /t/p/<size>/<file>
-            guard parts.count > 4, parts[1] == "t", parts[2] == "p", parts[3] != "original" else { return [url] }
-            parts[3] = "original"
-        case "images.metahub.space":
-            // /<kind>/<size>/<imdb id>/img
-            guard parts.count > 3, ["small", "medium"].contains(parts[2]) else { return [url] }
-            parts[2] = "large"
-        case "assets.fanart.tv":
-            // /preview/<path> is a downscaled copy of /fanart/<path>.
-            guard parts.count > 2, parts[1] == "preview" else { return [url] }
-            parts[1] = "fanart"
-        default:
-            return [url]
-        }
-        components.path = parts.joined(separator: "/")
-        guard let upgraded = components.url, upgraded != url else { return [url] }
-        return [upgraded, url]
+        HighResolutionArtworkURL.backdropCandidates(for: text)
     }
 
     private static func generatedName(for parts: [String]) -> String {

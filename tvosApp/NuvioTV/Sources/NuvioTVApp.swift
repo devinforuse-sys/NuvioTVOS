@@ -5864,10 +5864,10 @@ enum BackdropScrim {
             ]
         }
         return [
-            .init(color: color.opacity(0.96), location: 0),
-            .init(color: color.opacity(0.85), location: 0.22),
-            .init(color: color.opacity(0.52), location: 0.46),
-            .init(color: color.opacity(0.14), location: 0.76),
+            .init(color: color.opacity(0.84), location: 0),
+            .init(color: color.opacity(0.64), location: 0.24),
+            .init(color: color.opacity(0.32), location: 0.48),
+            .init(color: color.opacity(0.08), location: 0.78),
             .init(color: .clear, location: 1)
         ]
     }
@@ -6005,9 +6005,9 @@ final class BackdropImageCache: @unchecked Sendable {
         maxCost: {
             let gib = Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824.0
             if gib > 3.5 {
-                return 96 * 1024 * 1024 // 96 MB (Apple TV 4K Gen 2/3)
+                return 160 * 1024 * 1024 // 160 MB (Apple TV 4K Gen 2/3, holds crisp 4K hero drops)
             } else if gib > 2.5 {
-                return 64 * 1024 * 1024 // 64 MB (Apple TV 4K Gen 1)
+                return 96 * 1024 * 1024 // 96 MB (Apple TV 4K Gen 1)
             } else {
                 return 40 * 1024 * 1024 // 40 MB (Apple TV HD)
             }
@@ -6036,7 +6036,15 @@ final class BackdropImageCache: @unchecked Sendable {
         #endif
     }
 
-    private static let maxPixelSize: CGFloat = 1920.0
+    private static let maxPixelSize: CGFloat = {
+        let gib = Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824.0
+        if gib > 3.5 {
+            return 3840.0 // True 4K on Apple TV 4K Gen 2/3
+        } else if gib > 2.5 {
+            return 2560.0 // Sharp 1440p+ on Apple TV 4K Gen 1
+        }
+        return 1920.0
+    }()
 
     func purge() {
         cache.removeAllObjects()
@@ -6045,7 +6053,12 @@ final class BackdropImageCache: @unchecked Sendable {
 
     /// The decoded image when it is already in memory. Never downloads.
     func cachedImage(for url: URL) -> UIImage? {
-        cache.object(forKey: url.absoluteString as NSString)
+        for candidate in HighResolutionArtworkURL.backdropCandidates(for: url) {
+            if let hit = cache.object(forKey: candidate.absoluteString as NSString) {
+                return hit
+            }
+        }
+        return nil
     }
 
     /// `minimumBytes` rejects error pages posing as artwork; small rating
@@ -6055,17 +6068,26 @@ final class BackdropImageCache: @unchecked Sendable {
         priority: TaskPriority = .userInitiated,
         minimumBytes: Int = 512
     ) async -> UIImage? {
-        let key = url.absoluteString
-        if let cached = cache.object(forKey: key as NSString) { return cached }
+        let candidates = HighResolutionArtworkURL.backdropCandidates(for: url)
+        for candidate in candidates {
+            if let cached = cache.object(forKey: candidate.absoluteString as NSString) {
+                return cached
+            }
+        }
+        let key = (candidates.first ?? url).absoluteString
         let pixelSize = Self.maxPixelSize
         let task: Task<UIImage?, Never> = lock.withLock {
             if let pending = inFlight[key] { return pending }
             let task = Task.detached(priority: priority) { [weak self] () -> UIImage? in
                 var decoded: UIImage?
-                if let (data, response) = try? await URLSession.shared.data(from: url) {
-                    let statusOK = (response as? HTTPURLResponse).map { (200...299).contains($0.statusCode) } ?? true
-                    if statusOK, data.count > minimumBytes {
-                        decoded = downsampleBackdropImage(data: data, maxPixelSize: pixelSize)
+                for candidate in candidates {
+                    if let (data, response) = try? await URLSession.shared.data(from: candidate) {
+                        let statusOK = (response as? HTTPURLResponse).map { (200...299).contains($0.statusCode) } ?? true
+                        if statusOK, data.count > minimumBytes,
+                           let image = downsampleBackdropImage(data: data, maxPixelSize: pixelSize) {
+                            decoded = image
+                            break
+                        }
                     }
                 }
                 // Store before leaving the in-flight list, so a caller arriving
@@ -20818,26 +20840,36 @@ private struct TVAppHeroButtonLabel: View {
         .padding(.horizontal, showsTitle ? 30 : 0)
         .frame(minWidth: showsTitle ? TVAppHeroButtonLook.mainMinWidth : side, maxWidth: showsTitle ? nil : side, minHeight: side)
         .frame(height: side)
-        // The Apple TV app's resting glass is nearly black and doesn't lighten the art.
-        .background(Color.black.opacity(hasGlassAtRest && !isFocused ? 0.5 : 0), in: Capsule())
+        // While the button grows or shrinks, its title stays inside it.
         .clipShape(Capsule())
         .modifier(TvDetailsActionBackground(
             filled: isFocused,
             glassAtRest: hasGlassAtRest,
-            // The Apple TV app's focused main button is light grey; its round ones are white.
-            fill: kind == .main ? Color(white: 0.9) : .white
+            // The Apple TV app's focused main button is soft light grey; round buttons are crisp white.
+            fill: kind == .main ? Color(white: 0.92) : .white
         ))
         .overlay {
-            // The faint rim of the Apple TV app's resting glass.
-            if hasGlassAtRest {
-                Capsule()
-                    .strokeBorder(Color.white.opacity(isFocused ? 0 : 0.1), lineWidth: 1.5)
+            // tvOS 26+ Liquid Glass renders its own refractive rim; add a delicate hairline only on fallback.
+            if hasGlassAtRest, !isFocused {
+                if #available(tvOS 26.0, *), AppleTVCapability.current.supportsLiquidGlass {
+                    EmptyView()
+                } else {
+                    Capsule()
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.38), Color.white.opacity(0.06), Color.white.opacity(0.20)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.75
+                        )
+                }
             }
         }
         // The fill and the glass change on their own short curve. The button's size and place,
         // set outside this label, move on a slower one.
         .animation(.easeOut(duration: TVAppHeroButtonLook.fillDuration(isFilled: isFocused)), value: isFocused)
-        .shadow(color: .black.opacity(isFocused ? 0.35 : 0), radius: isFocused ? 18 : 0, y: isFocused ? 8 : 0)
+        .shadow(color: .black.opacity(isFocused ? 0.38 : 0.14), radius: isFocused ? 20 : 8, y: isFocused ? 10 : 4)
         .offset(x: TVAppHeroButtonLook.restOffset(kind, isFocused: isFocused))
     }
 }

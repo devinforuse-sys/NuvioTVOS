@@ -74,9 +74,9 @@ enum CalendarBuilder {
         let title = libraryName.flatMap { CalendarText.isNonLatin($0) ? nil : $0 }
             ?? details.readableName
             ?? libraryName ?? nonEmpty(details.name) ?? item.id
-        let poster = CalendarTmdb.imageURL(details.posterPath, size: "w342")
+        let poster = CalendarTmdb.imageURL(details.posterPath, size: "w780")
             ?? item.posterURL.flatMap(URL.init(string:))
-        let backdrop = CalendarTmdb.imageURL(details.backdropPath, size: "w1280")
+        let backdrop = CalendarTmdb.imageURL(details.backdropPath, size: "original")
         var seen = Set<String>()
         var result: [CalendarEntry] = []
         for episode in episodes {
@@ -98,7 +98,7 @@ enum CalendarBuilder {
                 episodeName: nonEmpty(episode.name).flatMap { CalendarText.isNonLatin($0) ? nil : $0 },
                 overview: nonEmpty(episode.overview),
                 posterURL: poster,
-                stillURL: CalendarTmdb.imageURL(episode.stillPath, size: "w500"),
+                stillURL: CalendarTmdb.imageURL(episode.stillPath, size: "w780"),
                 backdropURL: backdrop
             )
             entry.isAnime = details.isJapaneseAnime
@@ -162,10 +162,10 @@ enum CalendarBuilder {
         }
 
         let title = CalendarText.readableLibraryTitle(item.name) ?? nonEmpty(details.title) ?? item.id
-        let poster = CalendarTmdb.imageURL(details.posterPath, size: "w342")
+        let poster = CalendarTmdb.imageURL(details.posterPath, size: "w780")
             ?? item.posterURL.flatMap(URL.init(string:))
-        let still = CalendarTmdb.imageURL(details.backdropPath, size: "w500")
-        let backdrop = CalendarTmdb.imageURL(details.backdropPath, size: "w1280")
+        let still = CalendarTmdb.imageURL(details.backdropPath, size: "w780")
+        let backdrop = CalendarTmdb.imageURL(details.backdropPath, size: "original")
         var seen = Set<String>()
         var result: [CalendarEntry] = []
         for (day, kind) in candidates.sorted(by: { $0.0 < $1.0 }) where day >= first && day <= last {
