@@ -28,6 +28,10 @@ enum TVMotion {
 
     /// Switching filters, sort options, or tabs inside a page.
     static let filterChange = Animation.spring(response: 0.26, dampingFraction: 0.88)
+
+    /// Switching top-level navigation tabs (Home, Search, Library, Calendar, Settings, Collections).
+    /// Matches the Apple TV app's calm, fluid cross-fade and subtle depth settle.
+    static let tabSwitch = Animation.spring(response: 0.34, dampingFraction: 0.92)
 }
 
 extension AnyTransition {
@@ -83,6 +87,14 @@ extension AnyTransition {
         .asymmetric(
             insertion: .identity,
             removal: .opacity.combined(with: .scale(scale: 1.06))
+        )
+    }
+
+    /// Top-level tab switch: calm opacity cross-fade with gentle depth settle.
+    static var tvOSTab: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.combined(with: .scale(scale: 0.99)),
+            removal: .opacity
         )
     }
 }

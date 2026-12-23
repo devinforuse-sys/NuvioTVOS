@@ -6854,7 +6854,9 @@ private struct TVMainTabView: View {
                 #if NUVIO_SIDEBAR_WATCHDOG
                 TVSidebarWatchdog.shared.requestedTabChange(from: selectedTab, to: newTab)
                 #endif
-                selectedTab = newTab
+                withAnimation(TVMotion.tabSwitch) {
+                    selectedTab = newTab
+                }
             }
         )
     }
@@ -7497,9 +7499,13 @@ private struct TVMainTabView: View {
                 // visit to another section.
                 homeTabContent
                     .opacity(selectedTab == .home || selectedTab == .profile ? 1 : 0)
+                    .scaleEffect(selectedTab == .home || selectedTab == .profile ? 1 : 0.99)
                     .disabled(!(selectedTab == .home || selectedTab == .profile))
                 nuvioRailSection
+                    .id(selectedTab)
+                    .transition(.tvOSTab)
             }
+            .animation(TVMotion.tabSwitch, value: selectedTab)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             // The content's focus section starts past the closed sidebar, so
             // Right from any sidebar row finds it, whether or not a row of the
@@ -7530,7 +7536,11 @@ private struct TVMainTabView: View {
                 activeProfileId: displayedProfile?.id,
                 needsAttention: sessionNeedsReauthentication,
                 backgroundColor: Color.nuvioBackground(amoled: amoled, body: bodyColor),
-                onSelect: { selectedTab = $0 },
+                onSelect: { tab in
+                    withAnimation(TVMotion.tabSwitch) {
+                        selectedTab = tab
+                    }
+                },
                 onProfile: {
                     guard !isProfileFocusPending else { return }
                     if selectedTab == .settings { syncManager.flushPendingPushes() }
@@ -7937,7 +7947,7 @@ private struct TVNuvioRailRow<Icon: View>: View {
                 }
             }
         .scaleEffect(isFocused ? 1.04 : 1, anchor: .leading)
-        .animation(.easeOut(duration: 0.18), value: isFocused)
+        .animation(TVMotion.focusSpring, value: isFocused)
     }
 }
 
@@ -7945,9 +7955,9 @@ private struct TVNuvioRailRow<Icon: View>: View {
 private struct TVNuvioRailButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .opacity(configuration.isPressed ? 0.82 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .animation(TVMotion.pressSpring, value: configuration.isPressed)
     }
 }
 
@@ -7966,7 +7976,7 @@ private struct TVSidebarProfileHeader: View {
         }
         .buttonStyle(PosterCardButtonStyle())
         .scaleEffect(isFocused ? 1.05 : 1.0, anchor: .leading)
-        .animation(.spring(response: 0.28, dampingFraction: 0.78), value: isFocused)
+        .animation(TVMotion.focusSpring, value: isFocused)
         .focused($isFocused)
         .focusEffectDisabled()
     }
@@ -7998,7 +8008,7 @@ private struct TVSidebarProfileHeader: View {
                 .foregroundColor(.white.opacity(0.68))
                 .fixedSize(horizontal: true, vertical: false)
                 .opacity(isFocused ? 0 : 1)
-                .animation(isFocused ? .easeOut(duration: 0.12) : .easeInOut(duration: 0.25), value: isFocused)
+                .animation(TVMotion.focusSpring, value: isFocused)
                 .accessibilityHidden(isFocused)
         }
         .padding(.horizontal, 10)
