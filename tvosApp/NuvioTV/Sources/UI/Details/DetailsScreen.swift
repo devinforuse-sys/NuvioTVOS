@@ -9462,20 +9462,23 @@ private struct TvDetailsParentalGuidePill: View {
             .overlay(
                 Capsule()
                     .stroke(
-                        showsFocusedAppearance ? AppFocusOutline.color : Color.white.opacity(0.14),
+                        showsFocusedAppearance
+                            ? (focusHighlighter ? AppFocusOutline.color : Color.white.opacity(0.45))
+                            : Color.white.opacity(0.14),
                         lineWidth: showsFocusedAppearance
-                            ? (focusHighlighter ? AppFocusOutline.emphasizedWidth : AppFocusOutline.width)
+                            ? (focusHighlighter ? AppFocusOutline.emphasizedWidth : 1.5)
                             : 1
                     )
             )
+            .shadow(color: .black.opacity(showsFocusedAppearance ? 0.35 : 0), radius: showsFocusedAppearance ? 12 : 0, y: showsFocusedAppearance ? 6 : 0)
             .fixedSize(horizontal: true, vertical: false)
         }
         .buttonStyle(PosterCardButtonStyle())
         .focused($isFocused)
         .modifier(ExternalFocusBinding(binding: externalFocus, id: warning.id))
         .focusEffectDisabledIfAvailable()
-        .scaleEffect(showsFocusedAppearance ? 1.04 : 1)
-        .animation(.easeOut(duration: 0.14), value: showsFocusedAppearance)
+        .scaleEffect(showsFocusedAppearance ? 1.06 : 1)
+        .animation(TVMotion.focusSpring, value: showsFocusedAppearance)
         .onChange(of: showsFocusedAppearance) { _, focused in
             if focused { onFocus() }
         }
@@ -10088,14 +10091,14 @@ private struct TvDetailsCompanyCard: View {
                 )
                 .overlay(
                     shape.stroke(
-                        showsFocusedAppearance ? AppFocusOutline.color : Color.clear,
-                        lineWidth: showsFocusedAppearance ? (focusHighlighter ? AppFocusOutline.emphasizedWidth : AppFocusOutline.width) : 0
+                        showsFocusedAppearance && focusHighlighter ? AppFocusOutline.color : Color.clear,
+                        lineWidth: focusHighlighter ? AppFocusOutline.emphasizedWidth : 0
                     )
                 )
                 .shadow(
-                    color: Color.black.opacity(showsFocusedAppearance ? 0.55 : 0),
-                    radius: showsFocusedAppearance ? 14 : 0,
-                    y: showsFocusedAppearance ? 4 : 0
+                    color: Color.black.opacity(showsFocusedAppearance ? TVAppHome.focusShadowOpacity : 0),
+                    radius: showsFocusedAppearance ? TVAppHome.focusShadowRadius : 0,
+                    y: showsFocusedAppearance ? TVAppHome.focusShadowY : 0
                 )
 
                 Text(company.name)
@@ -10248,17 +10251,25 @@ private struct TvDetailsCommentCard: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(
-                        isFocused ? AppFocusOutline.color : Color.white.opacity(0.1),
-                        lineWidth: isFocused ? AppFocusOutline.width : 1
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: isFocused
+                                ? [Color.white.opacity(0.65), Color.white.opacity(0.16), Color.white.opacity(0.40)]
+                                : [Color.white.opacity(0.12), Color.white.opacity(0.05)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: isFocused ? 1.5 : 1
                     )
             )
+            .shadow(color: .black.opacity(isFocused ? 0.45 : 0), radius: isFocused ? 18 : 0, y: isFocused ? 10 : 0)
         }
         .buttonStyle(PosterCardButtonStyle())
         .focused($isFocused)
         .focusEffectDisabledIfAvailable()
-        .scaleEffect(isFocused ? 1.03 : 1)
-        .animation(.easeOut(duration: 0.14), value: isFocused)
+        .scaleEffect(isFocused ? 1.04 : 1)
+        .offset(y: isFocused ? -3 : 0)
+        .animation(TVMotion.focusSpring, value: isFocused)
         .onChange(of: isFocused) { _, focused in
             if focused { onFocus() }
         }
@@ -11850,17 +11861,37 @@ private struct TvDetailsPersonCard: View {
                     // covers the filled circle, so focus showed only as the card's scale.
                     .overlay {
                         if showsFocusedAppearance {
-                            Circle()
-                                .stroke(
-                                    AppFocusOutline.color,
-                                    lineWidth: focusHighlighter ? AppFocusOutline.emphasizedWidth : AppFocusOutline.width
-                                )
+                            if focusHighlighter {
+                                Circle()
+                                    .stroke(AppFocusOutline.color, lineWidth: AppFocusOutline.emphasizedWidth)
+                            } else {
+                                ZStack {
+                                    Circle()
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [Color.white.opacity(0.18), Color.white.opacity(0.04), Color.clear],
+                                                startPoint: .topLeading,
+                                                endPoint: UnitPoint(x: 0.65, y: 0.60)
+                                            )
+                                        )
+                                        .allowsHitTesting(false)
+                                    Circle()
+                                        .strokeBorder(
+                                            LinearGradient(
+                                                colors: [Color.white.opacity(0.78), Color.white.opacity(0.14), Color.white.opacity(0.45)],
+                                                startPoint: .topLeading,
+                                                endPoint: .bottomTrailing
+                                            ),
+                                            lineWidth: 1.75
+                                        )
+                                }
+                            }
                         }
                     }
                     .shadow(
-                        color: Color.black.opacity(showsFocusedAppearance ? 0.55 : 0),
-                        radius: showsFocusedAppearance ? 14 : 0,
-                        y: showsFocusedAppearance ? 4 : 0
+                        color: Color.black.opacity(showsFocusedAppearance ? TVAppHome.focusShadowOpacity : 0),
+                        radius: showsFocusedAppearance ? TVAppHome.focusShadowRadius : 0,
+                        y: showsFocusedAppearance ? TVAppHome.focusShadowY : 0
                     )
 
                 MarqueeText(person.name, size: 24, weight: .medium,
@@ -13597,7 +13628,7 @@ private struct TvEpisodeCard: View {
                     LiquidGlassCardModifier(
                         cornerRadius: episodeCornerRadius,
                         isFocused: isFocused,
-                        isEnabled: false,
+                        isEnabled: true,
                         coveredByArtwork: true
                     )
                 )
@@ -13606,25 +13637,20 @@ private struct TvEpisodeCard: View {
                         WatchedCheckmarkIcon(watchCount: watchCount)
                     }
                 }
-                .overlay(
-                    shape.stroke(
-                        isFocused ? AppFocusOutline.color : Color.clear,
-                        lineWidth: isFocused ? AppFocusOutline.width : 0
-                    )
-                )
                 // Only the focused card casts a shadow (see PosterCard).
                 .shadow(
-                    color: Color.black.opacity(isFocused ? 0.45 : 0),
-                    radius: isFocused ? 20 : 0,
-                    y: isFocused ? 14 : 0
+                    color: Color.black.opacity(isFocused ? TVAppHome.focusShadowOpacity : 0),
+                    radius: isFocused ? TVAppHome.focusShadowRadius : 0,
+                    y: isFocused ? TVAppHome.focusShadowY : 0
                 )
             }
             .buttonStyle(PosterCardButtonStyle())
             .focused($isFocused)
             .focused(focus, equals: cardKey)
             .focusEffectDisabledIfAvailable()
-            .scaleEffect(isFocused ? 1.05 : 1)
-            .animation(.easeOut(duration: 0.14), value: isFocused)
+            .scaleEffect(isFocused ? 1.07 : 1)
+            .offset(y: isFocused ? TVAppHome.focusLiftY : 0)
+            .animation(TVMotion.focusSpring, value: isFocused)
             .onChange(of: isFocused) { _, focused in
                 if focused { onFocus() }
             }
@@ -15698,14 +15724,23 @@ private struct TvStreamRecommendationCard: View {
             .background(RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(Color.white.opacity(isFocused ? 0.16 : 0.07)))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .stroke(isFocused ? AppFocusOutline.color : Color.white.opacity(0.12),
-                        lineWidth: isFocused ? AppFocusOutline.width : 1))
+                .strokeBorder(
+                    LinearGradient(
+                        colors: isFocused
+                            ? [Color.white.opacity(0.68), Color.white.opacity(0.16), Color.white.opacity(0.42)]
+                            : [Color.white.opacity(0.12), Color.white.opacity(0.05)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: isFocused ? 1.5 : 1
+                ))
+            .shadow(color: .black.opacity(isFocused ? 0.40 : 0), radius: isFocused ? 16 : 0, y: isFocused ? 8 : 0)
         }
         .buttonStyle(PosterCardButtonStyle())
         .focused(focusBinding, equals: focusValue)
         .focusEffectDisabledIfAvailable()
-        .scaleEffect(isFocused ? 1.025 : 1)
-        .animation(.easeOut(duration: 0.14), value: isFocused)
+        .scaleEffect(isFocused ? 1.035 : 1)
+        .animation(TVMotion.focusSpring, value: isFocused)
     }
 }
 
@@ -16382,20 +16417,25 @@ struct TvStreamCard: View, Equatable {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(
-                        looksFocused
-                            ? AppFocusOutline.color
-                            : Color.white.opacity(isPlaying ? 0.35 : 0.10),
-                        lineWidth: looksFocused ? AppFocusOutline.width : (isPlaying ? 2 : 1)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: looksFocused
+                                ? [Color.white.opacity(0.68), Color.white.opacity(0.16), Color.white.opacity(0.42)]
+                                : [Color.white.opacity(isPlaying ? 0.35 : 0.12), Color.white.opacity(isPlaying ? 0.18 : 0.05)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: looksFocused ? 1.5 : (isPlaying ? 2 : 1)
                     )
             )
+            .shadow(color: .black.opacity(looksFocused ? 0.40 : 0), radius: looksFocused ? 16 : 0, y: looksFocused ? 8 : 0)
         }
         .buttonStyle(PosterCardButtonStyle())
         .focused($isFocused)
         .modifier(ExternalFocusBinding(binding: externalFocus, id: focusID))
         .focusEffectDisabledIfAvailable()
-        .scaleEffect(looksFocused ? 1.025 : 1)
-        .animation(.easeOut(duration: 0.14), value: isFocused)
+        .scaleEffect(looksFocused ? 1.035 : 1)
+        .animation(TVMotion.focusSpring, value: isFocused)
         .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 22, style: .continuous))
         .modifier(TvStreamCardPlayWithMenu(onSelectPlayer: onSelectPlayer))
     }
