@@ -55,13 +55,12 @@ enum TVHomeLayout {
     static let rowTitleBlock: CGFloat = 56
 
     /// Horizontal strip motion preserving momentum across continuous remote presses.
-    static let scrollAnimation = Animation.interactiveSpring(response: 0.24, dampingFraction: 0.86, blendDuration: 0.18)
+    static let scrollAnimation = Animation.interactiveSpring(response: 0.38, dampingFraction: 0.92, blendDuration: 0.24)
     /// A focused card growing into its backdrop, and the cards beside it making room.
     /// The card and the row use the same curve, so the gap between them stays even.
-    static let backdropExpandAnimation = Animation.spring(response: 0.42, dampingFraction: 1.0)
-    /// The backdrop shrinking back to a poster as focus moves on: quicker than the
-    /// expansion, so it doesn't trail behind the move.
-    static let backdropCollapseAnimation = Animation.spring(response: 0.26, dampingFraction: 1.0)
+    static let backdropExpandAnimation = Animation.spring(response: 0.54, dampingFraction: 1.0)
+    /// The backdrop shrinking back to a poster as focus moves on.
+    static let backdropCollapseAnimation = Animation.spring(response: 0.38, dampingFraction: 1.0)
 
     /// The curve for a backdrop change, by its direction.
     static func backdropAnimation(expanding: Bool) -> Animation {
@@ -77,12 +76,12 @@ enum TVHomeLayout {
         if expanding { return backdropExpandAnimation }
         return fast ? nil : backdropCollapseAnimation
     }
-    /// Gliding horizontal strip motion that mimics native momentum with smooth fluid deceleration.
-    static let horizontalGlideAnimation = Animation.interactiveSpring(response: 0.34, dampingFraction: 0.90, blendDuration: 0.24)
+    /// Gliding horizontal strip motion that mimics native Apple TV momentum with fluid deceleration.
+    static let horizontalGlideAnimation = Animation.interactiveSpring(response: 0.44, dampingFraction: 0.94, blendDuration: 0.28)
     /// Gliding vertical row transition preserving momentum with smooth, bounce-free settle.
-    static let verticalScrollAnimation = Animation.interactiveSpring(response: 0.34, dampingFraction: 0.96, blendDuration: 0.24)
+    static let verticalScrollAnimation = Animation.interactiveSpring(response: 0.44, dampingFraction: 0.97, blendDuration: 0.28)
     /// High-speed vertical tracking curve when holding remote direction buttons or fast swiping.
-    static let fastVerticalScrollAnimation = Animation.interactiveSpring(response: 0.28, dampingFraction: 0.96, blendDuration: 0.22)
+    static let fastVerticalScrollAnimation = Animation.interactiveSpring(response: 0.36, dampingFraction: 0.97, blendDuration: 0.24)
 }
 
 enum TVLayout {
@@ -119,12 +118,14 @@ enum TVAppHome {
     }
 
     static let cardSpacing: CGFloat = 40
-    /// A focused card magnifies cleanly and casts a deep elevated shadow, matching the Apple TV app.
-    static let focusScale: CGFloat = 1.10
-    static let focusShadowOpacity = 0.55
-    static let focusShadowRadius: CGFloat = 26
-    static let focusShadowY: CGFloat = 14
-    static let focusLiftY: CGFloat = -4
+    /// A focused card lifts cleanly with a grounded shadow that stays inside the row gutter.
+    static let focusScale: CGFloat = 1.06
+    static let landscapeFocusScale: CGFloat = 1.035
+    static let expandedTrailerFocusScale: CGFloat = 1.015
+    static let focusShadowOpacity = 0.42
+    static let focusShadowRadius: CGFloat = 16
+    static let focusShadowY: CGFloat = 10
+    static let focusLiftY: CGFloat = -3
     static let focusAnimation = TVMotion.focusSpring
 
     /// A card's size at the Standard card size. Unlike the other layouts, each shape has a
@@ -328,6 +329,7 @@ struct TVAppFocusLift: ViewModifier {
     let isActive: Bool
     var animates = true
     var drawsShadow = true
+    var scale: CGFloat = TVAppHome.focusScale
 
     func body(content: Content) -> some View {
         if isActive {
@@ -338,7 +340,7 @@ struct TVAppFocusLift: ViewModifier {
                         radius: drawsShadow && isFocused ? TVAppHome.focusShadowRadius : 0,
                         y: drawsShadow && isFocused ? TVAppHome.focusShadowY : 0
                     )
-                    .scaleEffect(isFocused ? TVAppHome.focusScale : 1)
+                    .scaleEffect(isFocused ? scale : 1)
                     .offset(y: isFocused ? TVAppHome.focusLiftY : 0)
             }
         } else {
@@ -3133,7 +3135,8 @@ struct TVCollectionFolderCard: View {
                     isFocused: showFocus,
                     isActive: true,
                     animates: smoothFocusAnimations,
-                    drawsShadow: !usesNativeGlassCover
+                    drawsShadow: !usesNativeGlassCover,
+                    scale: cardWidth > cardHeight ? TVAppHome.landscapeFocusScale : TVAppHome.focusScale
                 ))
 
             if showPosterLabels && !folder.hideTitle {

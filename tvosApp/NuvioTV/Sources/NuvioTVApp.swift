@@ -45,6 +45,22 @@ struct NuvioTVApp: App {
                 }
             }
         }
+        // Apply Apple TV app layout, floating top tab bar, and Details buttons below plot & ratings once
+        // for existing profiles that previously stored "Modern" or detailsActionsBelowInfo = false.
+        let tvAppStyleMigrationKey = "nuvio.tv.migrations.tvAppAppleStyle.v1"
+        if !UserDefaults.standard.bool(forKey: tvAppStyleMigrationKey) {
+            let defaults = [UserDefaults.standard, ProfileSettings.current]
+            for store in defaults {
+                store.set(TVAppHome.layout, forKey: SettingsKey.homeLayout)
+                store.set(TVAppHome.PageAppearance.dark.rawValue, forKey: SettingsKey.tvAppPageAppearance)
+                store.set(true, forKey: SettingsKey.useTopNavigation)
+                store.set(true, forKey: SettingsKey.detailsActionsBelowInfo)
+                store.set(true, forKey: SettingsKey.liquidGlassCards)
+                store.set(true, forKey: SettingsKey.smoothFocus)
+                store.set(false, forKey: SettingsKey.focusHighlighter)
+            }
+            UserDefaults.standard.set(true, forKey: tvAppStyleMigrationKey)
+        }
 
         #if canImport(AetherEngine)
         // Schedule AetherEngine prewarming on its required main actor before

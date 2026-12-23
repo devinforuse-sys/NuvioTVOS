@@ -607,7 +607,10 @@ struct PosterCard: View {
                 isFocused: showsFocusedAppearance,
                 isActive: true,
                 animates: smoothFocusAnimations,
-                drawsShadow: true
+                drawsShadow: true,
+                scale: effectiveLandscape
+                    ? (expandsToBackdrop ? TVAppHome.expandedTrailerFocusScale : TVAppHome.landscapeFocusScale)
+                    : TVAppHome.focusScale
             ))
 
             if showsPosterTitle {
@@ -2566,37 +2569,37 @@ struct LiquidGlassCardModifier: ViewModifier {
                 .overlay {
                     if isFocused {
                         ZStack {
-                            // Subtle Apple TV diagonal glossy glass sheen across the top of focused artwork
+                            // Subtle Apple TV top specular reflection without washing out artwork
                             shape
                                 .fill(
                                     LinearGradient(
                                         colors: [
-                                            Color.white.opacity(0.20),
-                                            Color.white.opacity(0.06),
+                                            Color.white.opacity(0.08),
+                                            Color.white.opacity(0.02),
                                             Color.clear
                                         ],
-                                        startPoint: .topLeading,
-                                        endPoint: UnitPoint(x: 0.65, y: 0.60)
+                                        startPoint: .top,
+                                        endPoint: UnitPoint(x: 0.5, y: 0.45)
                                     )
                                 )
                                 .allowsHitTesting(false)
-                            // Luminous Apple TV liquid glass specular reflection border
+                            // Crisp whisper-thin Apple TV specular hairline
                             shape
                                 .strokeBorder(
                                     LinearGradient(
                                         colors: [
-                                            Color.white.opacity(0.78),
-                                            Color.white.opacity(0.14),
-                                            Color.white.opacity(0.45)
+                                            Color.white.opacity(0.38),
+                                            Color.white.opacity(0.08),
+                                            Color.white.opacity(0.18)
                                         ],
                                         startPoint: .topLeading,
                                         endPoint: .bottomTrailing
                                     ),
-                                    lineWidth: 1.75
+                                    lineWidth: 0.75
                                 )
                         }
                     } else {
-                        shape.strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75)
+                        shape.strokeBorder(Color.white.opacity(0.06), lineWidth: 0.5)
                     }
                 }
         } else {
@@ -2626,8 +2629,8 @@ struct PosterCardSurface: ViewModifier {
                 .background(Color.black, in: shape)
                 .overlay {
                     shape.strokeBorder(
-                        Color.white.opacity(isFocused ? 0.34 : 0.08),
-                        lineWidth: isFocused ? 1.5 : 1
+                        Color.white.opacity(isFocused ? 0.28 : 0.06),
+                        lineWidth: isFocused ? 1 : 0.5
                     )
                 }
         } else if glass {
@@ -2639,30 +2642,30 @@ struct PosterCardSurface: ViewModifier {
                                 .fill(
                                     LinearGradient(
                                         colors: [
-                                            Color.white.opacity(0.20),
-                                            Color.white.opacity(0.06),
+                                            Color.white.opacity(0.08),
+                                            Color.white.opacity(0.02),
                                             Color.clear
                                         ],
-                                        startPoint: .topLeading,
-                                        endPoint: UnitPoint(x: 0.65, y: 0.60)
+                                        startPoint: .top,
+                                        endPoint: UnitPoint(x: 0.5, y: 0.45)
                                     )
                                 )
                                 .allowsHitTesting(false)
                             shape.strokeBorder(
                                 LinearGradient(
                                     colors: [
-                                        Color.white.opacity(0.78),
-                                        Color.white.opacity(0.14),
-                                        Color.white.opacity(0.45)
+                                        Color.white.opacity(0.38),
+                                        Color.white.opacity(0.08),
+                                        Color.white.opacity(0.18)
                                     ],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 ),
-                                lineWidth: 1.75
+                                lineWidth: 0.75
                             )
                         }
                     } else {
-                        shape.strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75)
+                        shape.strokeBorder(Color.white.opacity(0.06), lineWidth: 0.5)
                     }
                 }
         } else {

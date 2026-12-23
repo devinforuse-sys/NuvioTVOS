@@ -5,33 +5,32 @@ import SwiftUI
 /// immediate focus release on exit to avoid UIKit focus-engine crashes.
 enum TVMotion {
     /// Opening a full-screen page (Details, Browse, Cloud Library, Profile → Home).
-    static let pageOpen = Animation.spring(response: 0.38, dampingFraction: 0.90)
+    /// Weighted and calm, matching the Apple TV app's unhurried deceleration.
+    static let pageOpen = Animation.spring(response: 0.52, dampingFraction: 0.94, blendDuration: 0.22)
 
     /// Closing a full-screen page back to Home or the previous page.
-    /// Slightly snappier than opening so Back feels immediate on the Siri Remote.
-    static let pageClose = Animation.spring(response: 0.30, dampingFraction: 0.92)
+    static let pageClose = Animation.spring(response: 0.44, dampingFraction: 0.94, blendDuration: 0.18)
 
     /// Entering or exiting the full-screen video player / multiview.
-    static let playerOpen = Animation.spring(response: 0.36, dampingFraction: 0.94)
+    static let playerOpen = Animation.spring(response: 0.48, dampingFraction: 0.95, blendDuration: 0.20)
 
     /// Staggered hero and metadata reveal when a Movie or Series Details page opens.
-    static let contentReveal = Animation.spring(response: 0.44, dampingFraction: 0.88)
+    static let contentReveal = Animation.spring(response: 0.58, dampingFraction: 0.92, blendDuration: 0.22)
 
     /// Dismissing the launch splash into the app.
-    static let splashDismiss = Animation.spring(response: 0.45, dampingFraction: 0.92)
+    static let splashDismiss = Animation.spring(response: 0.56, dampingFraction: 0.94)
 
-    /// Tactile spring for focused posters, cards, and chips on tvOS.
-    static let focusSpring = Animation.spring(response: 0.28, dampingFraction: 0.78)
+    /// Calm, tactile spring for focused posters, cards, and chips on tvOS.
+    static let focusSpring = Animation.spring(response: 0.38, dampingFraction: 0.88)
 
-    /// Crisp tactile bounce when pressing Select on a card.
-    static let pressSpring = Animation.spring(response: 0.20, dampingFraction: 0.72)
+    /// Weighted press feedback when pressing Select on a card.
+    static let pressSpring = Animation.spring(response: 0.26, dampingFraction: 0.84)
 
     /// Switching filters, sort options, or tabs inside a page.
-    static let filterChange = Animation.spring(response: 0.26, dampingFraction: 0.88)
+    static let filterChange = Animation.spring(response: 0.36, dampingFraction: 0.92)
 
     /// Switching top-level navigation tabs (Home, Search, Library, Calendar, Settings, Collections).
-    /// Matches the Apple TV app's calm, fluid cross-fade and subtle depth settle.
-    static let tabSwitch = Animation.spring(response: 0.34, dampingFraction: 0.92)
+    static let tabSwitch = Animation.spring(response: 0.48, dampingFraction: 0.95, blendDuration: 0.22)
 }
 
 extension AnyTransition {
