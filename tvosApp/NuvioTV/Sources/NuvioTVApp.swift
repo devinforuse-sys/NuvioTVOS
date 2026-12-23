@@ -5864,10 +5864,7 @@ enum BackdropScrim {
             ]
         }
         return [
-            .init(color: color.opacity(0.84), location: 0),
-            .init(color: color.opacity(0.64), location: 0.24),
-            .init(color: color.opacity(0.32), location: 0.48),
-            .init(color: color.opacity(0.08), location: 0.78),
+            .init(color: .clear, location: 0),
             .init(color: .clear, location: 1)
         ]
     }
@@ -21239,23 +21236,12 @@ private struct TVGridHeroSlideshowView: View {
             }
             #endif
 
-            // Leading horizontal gradient for text legibility (soft, focused behind text)
+            // Keep hero artwork vibrant edge-to-edge with only a whisper-soft top vignette
+            // for navigation bar legibility (no dark shade along the sides).
             LinearGradient(
                 stops: [
-                    .init(color: background.opacity(0.75), location: 0),
-                    .init(color: background.opacity(0.45), location: 0.22),
-                    .init(color: background.opacity(0.12), location: 0.40),
-                    .init(color: .clear, location: 0.58)
-                ],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-
-            // Subtle top vignette for status / navigation bar
-            LinearGradient(
-                stops: [
-                    .init(color: background.opacity(0.30), location: 0),
-                    .init(color: .clear, location: 0.14)
+                    .init(color: background.opacity(0.14), location: 0),
+                    .init(color: .clear, location: 0.12)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -21264,14 +21250,14 @@ private struct TVGridHeroSlideshowView: View {
         .padding(.horizontal, -backdropBleed)
     }
 
-    /// The art darkens toward its straight bottom edge, as the Apple TV app's does, so
-    /// the first row's white title reads over it.
+    /// Subtle fade along the bottom edge so the first row's white title reads cleanly
+    /// without darkening the hero artwork.
     private var appleBottomShade: some View {
         LinearGradient(
             stops: [
-                .init(color: .clear, location: 0.6),
-                .init(color: .black.opacity(0.32), location: 0.84),
-                .init(color: .black.opacity(0.62), location: 1.0)
+                .init(color: .clear, location: 0.72),
+                .init(color: .black.opacity(0.18), location: 0.88),
+                .init(color: .black.opacity(0.42), location: 1.0)
             ],
             startPoint: .top,
             endPoint: .bottom

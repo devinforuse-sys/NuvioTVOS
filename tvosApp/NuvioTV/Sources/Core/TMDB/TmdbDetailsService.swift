@@ -1607,6 +1607,177 @@ enum TmdbDetailsService {
         return (value as? Bool) ?? defaultValue
     }
 
+    private static let extrasCache = TmdbExtrasCache()
+
+    /// Fetches extra real TMDB Details metadata in one cached `append_to_response` request.
+    static func fetchExtras(for meta: NuvioMeta) async -> TmdbDetailsExtras? {
+        if requestContext == nil {
+            return await withRequestContext { await fetchExtras(for: meta) }
+        }
+        guard let apiKey,
+              let resolved = await resolveTmdbId(for: meta) else {
+            return nil
+        }
+        let cacheKey = "\(resolved.mediaType):\(resolved.id):\(preferredLanguage)"
+        let cached = await extrasCache.get(cacheKey)
+        if cached.found {
+            return cached.value
+        }
+
+        var components = URLComponents(
+            url: apiBase.appendingPathComponent("\(resolved.mediaType)/\(resolved.id)"),
+            resolvingAgainstBaseURL: false
+        )!
+        components.queryItems = [
+            URLQueryItem(name: "api_key", value: apiKey),
+            URLQueryItem(name: "language", value: preferredLanguage),
+            URLQueryItem(name: "append_to_response", value: "keywords,videos,watch/providers,reviews")
+        ]
+        guard let url = components.url,
+              let (data, response) = try? await data(for: url),
+              let http = response as? HTTPURLResponse,
+              (200...299).contains(http.statusCode),
+              let decoded = try? JSONDecoder().decode(TmdbDetailsExtrasResponse.self, from: data) else {
+            return nil
+        }
+
+        let regions = preferredRegions(for: preferredLanguage)
+        let countries: [String] = {
+            let names = (decoded.productionCountries ?? [])
+                .compactMap { nonEmpty($0.name) }
+            if !names.isEmpty { return names }
+            return (decoded.originCountry ?? []).compactMap { code in
+                let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                guard !trimmed.isEmpty else { return nil }
+                return Locale.current.localizedString(forRegionCode: trimmed) ?? trimmed
+            }
+        }()
+
+        let rawKeywords = (decoded.keywords?.keywords ?? []) + (decoded.keywords?.results ?? [])
+        var seenKeywords = Set<String>()
+        let keywords: [String] = rawKeywords.compactMap { dto in
+            guard let name = nonEmpty(dto.name) else { return nil }
+            let key = name.lowercased()
+            guard seenKeywords.insert(key).inserted else { return nil }
+            let display = name.prefix(1).uppercased() + name.dropFirst()
+            return display
+        }
+
+        var seenVideoKeys = Set<String>()
+        let trailers: [TmdbTrailerVideo] = (decoded.videos?.results ?? [])
+            .filter { $0.site?.caseInsensitiveCompare("YouTube") == .orderedSame }
+            .sorted { lhs, rhs in
+                if lhs.rank != rhs.rank { return lhs.rank > rhs.rank }
+                return (lhs.publishedAt ?? "") > (rhs.publishedAt ?? "")
+            }
+            .compactMap { dto in
+                guard let key = nonEmpty(dto.key),
+                      seenVideoKeys.insert(key).inserted else { return nil }
+                let type = nonEmpty(dto.type) ?? "Trailer"
+                let name = nonEmpty(dto.name) ?? type
+                return TmdbTrailerVideo(
+                    id: key,
+                    name: name,
+                    type: type,
+                    official: dto.official ?? false,
+                    publishedAt: dto.publishedAt
+                )
+            }
+            .prefix(12)
+            .map { $0 }
+
+        var watchProviders: [TmdbWatchProvider] = []
+        if let results = decoded.watchProviders?.results {
+            var regionEntry: TmdbWatchProviderCountryDTO?
+            for region in regions {
+                if let entry = results[region],
+                   !(entry.flatrate ?? []).isEmpty || !(entry.rent ?? []).isEmpty || !(entry.buy ?? []).isEmpty {
+                    regionEntry = entry
+                    break
+                }
+            }
+            if let entry = regionEntry {
+                var seenProviderIDs = Set<Int>()
+                let buckets: [(String, [TmdbWatchProviderItemDTO]?)] = [
+                    ("Stream", entry.flatrate),
+                    ("Rent", entry.rent),
+                    ("Buy", entry.buy)
+                ]
+                for (kind, items) in buckets {
+                    for item in items ?? [] {
+                        guard let pid = item.providerId,
+                              let name = nonEmpty(item.providerName),
+                              seenProviderIDs.insert(pid).inserted else { continue }
+                        watchProviders.append(
+                            TmdbWatchProvider(
+                                id: "\(pid)-\(kind.lowercased())",
+                                providerId: pid,
+                                name: name,
+                                logoURL: imageURL(item.logoPath, size: "w185"),
+                                kind: kind
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        let reviews: [TraktCommentReview] = (decoded.reviews?.results ?? [])
+            .compactMap { dto in
+                guard let content = nonEmpty(dto.content) else { return nil }
+                let author = nonEmpty(dto.author) ?? nonEmpty(dto.authorDetails?.username) ?? "TMDB User"
+                let rawRating = dto.authorDetails?.rating
+                let scoreText: String? = rawRating.map { value in
+                    value.truncatingRemainder(dividingBy: 1) == 0
+                        ? "\(Int(value))/10"
+                        : String(format: "%.1f/10", value)
+                }
+                let stableID = stableReviewID(dto.id ?? "\(author)|\(content.prefix(40))")
+                return TraktCommentReview(
+                    id: stableID,
+                    author: author,
+                    comment: content,
+                    likes: 0,
+                    spoiler: false,
+                    rating: rawRating.map { Int($0.rounded()) },
+                    createdAt: dto.createdAt,
+                    summary: nil,
+                    scoreText: scoreText,
+                    tag: "TMDB"
+                )
+            }
+            .prefix(8)
+            .map { $0 }
+
+        let extras = TmdbDetailsExtras(
+            tagline: nonEmpty(decoded.tagline),
+            status: nonEmpty(decoded.status),
+            releaseDate: nonEmpty(decoded.releaseDate ?? decoded.firstAirDate),
+            countries: countries,
+            budget: (decoded.budget ?? 0) > 0 ? decoded.budget : nil,
+            revenue: (decoded.revenue ?? 0) > 0 ? decoded.revenue : nil,
+            voteAverage: (decoded.voteAverage ?? 0) > 0 ? decoded.voteAverage : nil,
+            voteCount: (decoded.voteCount ?? 0) > 0 ? decoded.voteCount : nil,
+            keywords: Array(keywords.prefix(20)),
+            trailers: trailers,
+            watchProviders: Array(watchProviders.prefix(12)),
+            reviews: reviews
+        )
+        await extrasCache.set(cacheKey, value: extras)
+        return extras
+    }
+
+    private static func stableReviewID(_ raw: String) -> Int64 {
+        var hash: UInt64 = 14695981039346656037
+        for byte in raw.utf8 {
+            hash ^= UInt64(byte)
+            hash &*= 1099511628211
+        }
+        // Keep positive and distinct from smaller numeric Trakt IDs.
+        let masked = Int64(bitPattern: hash & 0x3FFF_FFFF_FFFF_FFFF)
+        return max(masked, 1_000_000_000)
+    }
+
     private static func dedupe(_ items: [RelatedTitle]) -> [RelatedTitle] {
         var seen = Set<String>()
         var result: [RelatedTitle] = []
@@ -3013,13 +3184,14 @@ private struct TmdbVideosResponse: Decodable {
 
 private struct TmdbVideoResult: Decodable {
     let key: String?
+    let name: String?
     let site: String?
     let type: String?
     let official: Bool?
     let publishedAt: String?
 
     enum CodingKeys: String, CodingKey {
-        case key, site, type, official
+        case key, name, site, type, official
         case publishedAt = "published_at"
     }
 
@@ -3030,5 +3202,109 @@ private struct TmdbVideoResult: Decodable {
         if type?.caseInsensitiveCompare("Teaser") == .orderedSame { value += 25 }
         return value
     }
+}
+
+private actor TmdbExtrasCache {
+    private var entries: [String: TmdbDetailsExtras?] = [:]
+
+    func get(_ key: String) -> (found: Bool, value: TmdbDetailsExtras?) {
+        if let value = entries[key] {
+            return (true, value)
+        }
+        return (false, nil)
+    }
+
+    func set(_ key: String, value: TmdbDetailsExtras?) {
+        if entries.count > 48, let first = entries.keys.first {
+            entries.removeValue(forKey: first)
+        }
+        entries[key] = value
+    }
+}
+
+private struct TmdbDetailsExtrasResponse: Decodable {
+    let tagline: String?
+    let status: String?
+    let releaseDate: String?
+    let firstAirDate: String?
+    let budget: Int64?
+    let revenue: Int64?
+    let voteAverage: Double?
+    let voteCount: Int?
+    let originCountry: [String]?
+    let productionCountries: [TmdbProductionCountryDTO]?
+    let keywords: TmdbKeywordsContainerDTO?
+    let videos: TmdbVideosResponse?
+    let watchProviders: TmdbWatchProvidersContainerDTO?
+    let reviews: TmdbReviewsContainerDTO?
+
+    enum CodingKeys: String, CodingKey {
+        case tagline, status, budget, revenue, keywords, videos, reviews
+        case releaseDate = "release_date"
+        case firstAirDate = "first_air_date"
+        case voteAverage = "vote_average"
+        case voteCount = "vote_count"
+        case originCountry = "origin_country"
+        case productionCountries = "production_countries"
+        case watchProviders = "watch/providers"
+    }
+}
+
+private struct TmdbProductionCountryDTO: Decodable {
+    let name: String?
+}
+
+private struct TmdbKeywordsContainerDTO: Decodable {
+    let keywords: [TmdbKeywordDTO]?
+    let results: [TmdbKeywordDTO]?
+}
+
+private struct TmdbKeywordDTO: Decodable {
+    let name: String?
+}
+
+private struct TmdbWatchProvidersContainerDTO: Decodable {
+    let results: [String: TmdbWatchProviderCountryDTO]?
+}
+
+private struct TmdbWatchProviderCountryDTO: Decodable {
+    let flatrate: [TmdbWatchProviderItemDTO]?
+    let rent: [TmdbWatchProviderItemDTO]?
+    let buy: [TmdbWatchProviderItemDTO]?
+}
+
+private struct TmdbWatchProviderItemDTO: Decodable {
+    let providerId: Int?
+    let providerName: String?
+    let logoPath: String?
+
+    enum CodingKeys: String, CodingKey {
+        case providerId = "provider_id"
+        case providerName = "provider_name"
+        case logoPath = "logo_path"
+    }
+}
+
+private struct TmdbReviewsContainerDTO: Decodable {
+    let results: [TmdbReviewDTO]?
+}
+
+private struct TmdbReviewDTO: Decodable {
+    let id: String?
+    let author: String?
+    let authorDetails: TmdbReviewAuthorDetailsDTO?
+    let content: String?
+    let createdAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, author, content
+        case authorDetails = "author_details"
+        case createdAt = "created_at"
+    }
+}
+
+private struct TmdbReviewAuthorDetailsDTO: Decodable {
+    let username: String?
+    let rating: Double?
 }
 

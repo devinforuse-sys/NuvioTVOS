@@ -14853,6 +14853,10 @@ struct DetailsUiState {
     var malReviews: [TraktCommentReview] = []
     /// IMDb parental guide advisories (violence, profanity, nudity, etc.), loaded when enabled in Details Page settings.
     var parentalGuide: [PlayerContentWarning] = []
+    /// Additional real TMDB Details data (tagline, keywords, trailers, watch providers, box office, about, reviews).
+    var tmdbExtras: TmdbDetailsExtras? = nil
+    /// Verified original soundtrack album & tracklist from Apple's public iTunes Search API.
+    var soundtrack: DetailsSoundtrack? = nil
     var isLoadingEnrichment: Bool = false
 }
 

@@ -1005,6 +1005,22 @@ class DetailsViewModel: ObservableObject {
                     }
                 }
 
+                // 2a. TMDB Extra Details (tagline, keywords, trailers, watch providers, box office, about, reviews)
+                group.addTask {
+                    let extras = await TmdbDetailsService.fetchExtras(for: meta)
+                    await MainActor.run { [weak self] in
+                        self?.applyTmdbExtras(extras, for: meta.id, generation: generation)
+                    }
+                }
+
+                // 2a-bis. Official Soundtrack lookup via Apple's public iTunes Search API
+                group.addTask {
+                    let soundtrack = await DetailsSoundtrackService.fetchSoundtrack(for: meta)
+                    await MainActor.run { [weak self] in
+                        self?.applySoundtrack(soundtrack, for: meta.id, generation: generation)
+                    }
+                }
+
                 // 2b. TMDB Movie Collection (Chronological release order)
                 if !isSeries && TmdbDetailsService.useCollections {
                     group.addTask {
@@ -1226,6 +1242,20 @@ class DetailsViewModel: ObservableObject {
         guard isCurrentRequest(metaId: metaId, generation: generation) else { return }
         if !companies.isEmpty {
             uiState.companies = companies
+        }
+    }
+
+    private func applyTmdbExtras(_ extras: TmdbDetailsExtras?, for metaId: String, generation: UInt64) {
+        guard isCurrentRequest(metaId: metaId, generation: generation) else { return }
+        if let extras {
+            uiState.tmdbExtras = extras
+        }
+    }
+
+    private func applySoundtrack(_ soundtrack: DetailsSoundtrack?, for metaId: String, generation: UInt64) {
+        guard isCurrentRequest(metaId: metaId, generation: generation) else { return }
+        if let soundtrack {
+            uiState.soundtrack = soundtrack
         }
     }
 
