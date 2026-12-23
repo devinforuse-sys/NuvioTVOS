@@ -5349,8 +5349,8 @@ struct TvDetailsContent: View {
     @AppStorage(SettingsKey.trailerDelay) private var trailerDelay = 7
     @AppStorage(SettingsKey.trailerSource) private var trailerSourceRaw = TrailerSourceMode.auto.rawValue
     @AppStorage(SettingsKey.trailerLanguage) private var trailerLanguageRaw = TrailerLanguagePreference.autoValue
-    @AppStorage(SettingsKey.homeLayout) private var homeLayout = "Modern"
-    @AppStorage(SettingsKey.detailsActionsBelowInfo) private var detailsActionsBelowInfo = false
+    @AppStorage(SettingsKey.homeLayout) private var homeLayout = TVAppHome.layout
+    @AppStorage(SettingsKey.detailsActionsBelowInfo) private var detailsActionsBelowInfo = true
     private var showsActionsBelowInfo: Bool {
         // Read `@AppStorage` so SwiftUI updates immediately when toggled in Settings.
         _ = detailsActionsBelowInfo
@@ -8141,9 +8141,9 @@ private struct TvDetailsActionRow: View {
     let onFocus: () -> Void
 
     /// Moving focus shrinks one button to its icon and widens the next to show its title.
-    static let focusAnimation: Animation = .easeOut(duration: 0.2)
+    static let focusAnimation: Animation = TVMotion.focusSpring
 
-    @AppStorage(SettingsKey.homeLayout) private var homeLayout = "Modern"
+    @AppStorage(SettingsKey.homeLayout) private var homeLayout = TVAppHome.layout
     @AppStorage(SettingsKey.detailsFocusedButtonTitle) private var focusedButtonTitle = DetailsActionButtonLook.focusedButtonTitleByDefault
 
     private var isTVApp: Bool { TVAppHome.isActive(homeLayout) }
@@ -8152,7 +8152,7 @@ private struct TvDetailsActionRow: View {
         // TV App skips `GlassEffectContainer` (matching the hero slideshow) so moving focus
         // across 6–10 buttons doesn't re-morph every button's live glass shader together.
         OptionalGlassControlsContainer(enabled: !isTVApp, spacing: 12) {
-            HStack(spacing: 26) {
+            HStack(spacing: 20) {
                 TvDetailsActionButton(
                     title: playTitle,
                     systemName: "play.fill",
@@ -8993,16 +8993,16 @@ private struct TvDetailsActionButton: View {
     }
 
     var body: some View {
-        let side: CGFloat = isTVApp ? TVAppHeroButtonLook.side : 98
-        let mainMinWidth: CGFloat = isTVApp ? TVAppHeroButtonLook.mainMinWidth : 228
+        let side: CGFloat = isTVApp ? TVAppHeroButtonLook.side : 68
+        let mainMinWidth: CGFloat = isTVApp ? TVAppHeroButtonLook.mainMinWidth : 200
         let symbolSize: CGFloat = isTVApp
             ? TVAppHeroButtonLook.glyphSize(tvAppKind)
-            : (isPrimary ? 30 : 36)
-        let titleFontSize: CGFloat = isTVApp ? 28 : 32
-        let titleFontWeight: Font.Weight = isTVApp ? .semibold : .medium
-        let iconSpacing: CGFloat = showsTitle ? (isTVApp ? 12 : 16) : 0
+            : (isPrimary ? 26 : 28)
+        let titleFontSize: CGFloat = isTVApp ? 26 : 26
+        let titleFontWeight: Font.Weight = isTVApp ? .semibold : .semibold
+        let iconSpacing: CGFloat = showsTitle ? (isTVApp ? 12 : 12) : 0
         let horizontalPadding: CGFloat = showsTitle
-            ? (isPrimary ? (isTVApp ? 30 : 44) : (isTVApp ? 24 : 32))
+            ? (isPrimary ? (isTVApp ? 28 : 28) : (isTVApp ? 24 : 24))
             : 0
         Button(action: {
             if didTriggerHold {
@@ -9013,7 +9013,7 @@ private struct TvDetailsActionButton: View {
         }) {
             HStack(spacing: iconSpacing) {
                 if iconURL != nil || iconAsset != nil {
-                    TvDetailsServiceIcon(url: iconURL, assetName: iconAsset, systemName: systemName, size: isTVApp ? 32 : 44)
+                    TvDetailsServiceIcon(url: iconURL, assetName: iconAsset, systemName: systemName, size: 32)
                         .accessibilityHidden(true)
                 } else {
                     Image(systemName: systemName)
