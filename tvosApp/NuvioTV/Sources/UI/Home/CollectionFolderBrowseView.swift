@@ -676,9 +676,9 @@ struct CollectionFolderResultCard: View {
                 )
                 // Only the focused card casts a shadow (see PosterCard).
                 .shadow(
-                    color: .black.opacity(focused ? 0.45 : 0),
-                    radius: focused ? 18 : 0,
-                    y: focused ? 8 : 0
+                    color: .black.opacity(focused ? TVAppHome.focusShadowOpacity : 0),
+                    radius: focused ? TVAppHome.focusShadowRadius : 0,
+                    y: focused ? TVAppHome.focusShadowY : 0
                 )
 
                 if posterLabels {
@@ -693,7 +693,8 @@ struct CollectionFolderResultCard: View {
                     .frame(width: CollectionFolderGridMetrics.scaledWidth(cardSizeScale), alignment: .leading)
                 }
             }
-            .scaleEffect(focused ? 1.08 : 1.0)
+            .scaleEffect(focused ? TVAppHome.focusScale : 1.0)
+            .offset(y: focused ? TVAppHome.focusLiftY : 0)
         }
         .buttonStyle(PosterCardButtonStyle())
         .focused($focused)

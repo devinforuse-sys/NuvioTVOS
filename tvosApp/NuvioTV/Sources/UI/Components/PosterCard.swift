@@ -603,11 +603,11 @@ struct PosterCard: View {
                         .stroke(AppFocusOutline.color, lineWidth: focusedBorderWidth)
                 }
             }
-            .shadow(color: .black.opacity(shadowOpacity), radius: shadowRadius)
             .modifier(TVAppFocusLift(
                 isFocused: showsFocusedAppearance,
-                isActive: tvAppPage,
-                animates: smoothFocusAnimations
+                isActive: true,
+                animates: smoothFocusAnimations,
+                drawsShadow: true
             ))
 
             if showsPosterTitle {
@@ -2565,22 +2565,38 @@ struct LiquidGlassCardModifier: ViewModifier {
                 }
                 .overlay {
                     if isFocused {
-                        // Apple TV liquid glass specular reflection border
-                        shape
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white.opacity(0.55),
-                                        Color.white.opacity(0.20),
-                                        Color.white.opacity(0.35)
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 1.5
-                            )
+                        ZStack {
+                            // Subtle Apple TV diagonal glossy glass sheen across the top of focused artwork
+                            shape
+                                .fill(
+                                    LinearGradient(
+                                        colors: [
+                                            Color.white.opacity(0.20),
+                                            Color.white.opacity(0.06),
+                                            Color.clear
+                                        ],
+                                        startPoint: .topLeading,
+                                        endPoint: UnitPoint(x: 0.65, y: 0.60)
+                                    )
+                                )
+                                .allowsHitTesting(false)
+                            // Luminous Apple TV liquid glass specular reflection border
+                            shape
+                                .strokeBorder(
+                                    LinearGradient(
+                                        colors: [
+                                            Color.white.opacity(0.78),
+                                            Color.white.opacity(0.14),
+                                            Color.white.opacity(0.45)
+                                        ],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    lineWidth: 1.75
+                                )
+                        }
                     } else {
-                        shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 1.0)
+                        shape.strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75)
                     }
                 }
         } else {
@@ -2618,20 +2634,35 @@ struct PosterCardSurface: ViewModifier {
             content
                 .overlay {
                     if isFocused {
-                        shape.strokeBorder(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(0.68),
-                                    Color.white.opacity(0.14),
-                                    Color.white.opacity(0.42)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 1.5
-                        )
+                        ZStack {
+                            shape
+                                .fill(
+                                    LinearGradient(
+                                        colors: [
+                                            Color.white.opacity(0.20),
+                                            Color.white.opacity(0.06),
+                                            Color.clear
+                                        ],
+                                        startPoint: .topLeading,
+                                        endPoint: UnitPoint(x: 0.65, y: 0.60)
+                                    )
+                                )
+                                .allowsHitTesting(false)
+                            shape.strokeBorder(
+                                LinearGradient(
+                                    colors: [
+                                        Color.white.opacity(0.78),
+                                        Color.white.opacity(0.14),
+                                        Color.white.opacity(0.45)
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 1.75
+                            )
+                        }
                     } else {
-                        shape.strokeBorder(Color.white.opacity(0.10), lineWidth: 0.75)
+                        shape.strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75)
                     }
                 }
         } else {

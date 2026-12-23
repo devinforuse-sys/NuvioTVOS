@@ -632,7 +632,11 @@ private struct DiscoverCard: View {
                         lineWidth: focusHighlighter ? AppFocusOutline.emphasizedWidth : 0
                     )
                 )
-                .shadow(color: .black.opacity(showsFocusedAppearance ? 0.45 : 0), radius: showsFocusedAppearance ? 18 : 0, y: showsFocusedAppearance ? 8 : 0)
+                .shadow(
+                    color: .black.opacity(showsFocusedAppearance ? TVAppHome.focusShadowOpacity : 0),
+                    radius: showsFocusedAppearance ? TVAppHome.focusShadowRadius : 0,
+                    y: showsFocusedAppearance ? TVAppHome.focusShadowY : 0
+                )
 
                 if posterLabels {
                     VStack(alignment: .leading, spacing: 2) {
@@ -648,7 +652,8 @@ private struct DiscoverCard: View {
                     .frame(width: posterWidth, alignment: .leading)
                 }
             }
-            .scaleEffect(showsFocusedAppearance ? 1.08 : 1.0)
+            .scaleEffect(showsFocusedAppearance ? TVAppHome.focusScale : 1.0)
+            .offset(y: showsFocusedAppearance ? TVAppHome.focusLiftY : 0)
         }
         .buttonStyle(PosterCardButtonStyle())
         .focused($focused)

@@ -119,12 +119,13 @@ enum TVAppHome {
     }
 
     static let cardSpacing: CGFloat = 40
-    /// A focused card grows by this much and casts a shadow.
-    static let focusScale: CGFloat = 1.08
-    static let focusShadowOpacity = 0.32
-    static let focusShadowRadius: CGFloat = 12
-    static let focusShadowY: CGFloat = 6
-    static let focusAnimation = Animation.spring(response: 0.28, dampingFraction: 0.82)
+    /// A focused card magnifies cleanly and casts a deep elevated shadow, matching the Apple TV app.
+    static let focusScale: CGFloat = 1.10
+    static let focusShadowOpacity = 0.55
+    static let focusShadowRadius: CGFloat = 26
+    static let focusShadowY: CGFloat = 14
+    static let focusLiftY: CGFloat = -4
+    static let focusAnimation = TVMotion.focusSpring
 
     /// A card's size at the Standard card size. Unlike the other layouts, each shape has a
     /// height of its own: landscape cards are shorter than posters. A landscape card is the
@@ -338,6 +339,7 @@ struct TVAppFocusLift: ViewModifier {
                         y: drawsShadow && isFocused ? TVAppHome.focusShadowY : 0
                     )
                     .scaleEffect(isFocused ? TVAppHome.focusScale : 1)
+                    .offset(y: isFocused ? TVAppHome.focusLiftY : 0)
             }
         } else {
             content
@@ -3129,7 +3131,7 @@ struct TVCollectionFolderCard: View {
             artTile
                 .modifier(TVAppFocusLift(
                     isFocused: showFocus,
-                    isActive: tvAppPage,
+                    isActive: true,
                     animates: smoothFocusAnimations,
                     drawsShadow: !usesNativeGlassCover
                 ))
