@@ -2963,6 +2963,51 @@ actor YouTubeTrailerResolver {
         return nil
     }
 
+    /// Resolves a specific YouTube video ID (from the Details Trailers row) without falling back
+    /// to title/year matching, preferring an integrated stream that AVPlayer plays reliably.
+    func resolveSpecificYouTubeVideo(videoId: String) async -> TrailerPlaybackSource? {
+        guard Self.isYouTubeVideoId(videoId) else { return nil }
+
+        let youtubeUrl = "https://www.youtube.com/watch?v=\(videoId)"
+        if let source = await resolveWithInnertube(
+            videoId: videoId,
+            forceRefreshConfig: false,
+            preferIntegratedStream: true
+        ) {
+            return source.withYouTubeMetadata(videoId: videoId)
+        }
+
+        if let source = await resolveWithBackend(
+            videoId: videoId,
+            youtubeUrl: youtubeUrl,
+            title: nil,
+            year: nil
+        ) {
+            return source.withYouTubeMetadata(videoId: videoId)
+        }
+
+        guard !Task.isCancelled else { return nil }
+        cachedConfig = nil
+
+        if let source = await resolveWithInnertube(
+            videoId: videoId,
+            forceRefreshConfig: true,
+            preferIntegratedStream: true
+        ) {
+            return source.withYouTubeMetadata(videoId: videoId)
+        }
+
+        if let source = await resolveWithInnertube(
+            videoId: videoId,
+            forceRefreshConfig: false,
+            preferIntegratedStream: false
+        ) {
+            return source.withYouTubeMetadata(videoId: videoId)
+        }
+
+        return nil
+    }
+
     /// Returns an integrated trailer preview stream and the headers required by its
     /// originating YouTube client.
     func resolvePreview(youtubeVideoId: String, title: String?, year: String?) async -> TrailerPlaybackSource? {
@@ -6348,21 +6393,27 @@ struct TvDetailsContent: View {
     private func playTrailerVideo(_ video: TmdbTrailerVideo, for meta: NuvioMeta) {
         cancelFocusRestoration()
         isTrailerParkedForScroll = false
+        trailerTask?.cancel()
+        trailerTask = nil
+        // Clear any previously playing background/other trailer so the selected video never
+        // shows or keeps playing the prior stream while resolving.
+        isTrailerPlaying = false
+        isTrailerRenderReady = false
+        isTrailerPausedByUser = false
+        trailerCaptions = []
+        trailerPlayerHolder.detachAndReleasePlayer()
         trailerPlayerHolder.ensurePlayer()
+        trailerPlayerHolder.latestMeta = meta
         withAnimation(.easeInOut(duration: 0.22)) {
             isFullscreenTrailerPresented = true
         }
-        trailerPlayerHolder.latestMeta = meta
-        trailerTask?.cancel()
         trailerTask = Task { @MainActor in
-            let resolved = await YouTubeTrailerResolver.shared.resolve(
-                youtubeVideoId: video.id,
-                title: meta.name,
-                year: meta.year.map(String.init)
-            )
+            let resolved = await YouTubeTrailerResolver.shared.resolveSpecificYouTubeVideo(videoId: video.id)
             guard !Task.isCancelled else { return }
             guard let playbackSource = resolved else {
-                startFullscreenTrailer(for: meta)
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    isFullscreenTrailerPresented = false
+                }
                 return
             }
             let diagToken = TrailerPlaybackDiagnostics.shared.recordResolution(
@@ -8149,6 +8200,12 @@ private struct TvDetailsBackdrop: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
             }
+
+            Color.black
+                .opacity(blurRadius > 0 ? 0.28 : 0)
+                .animation(.easeInOut(duration: 0.35), value: blurRadius > 0)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
 
             GeometryReader { proxy in
                 if contrast == .increased {

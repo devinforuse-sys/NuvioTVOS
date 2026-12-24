@@ -14,7 +14,7 @@ struct DetailsShowcaseGlassSurface<S: InsettableShape>: ViewModifier {
                     .background(Color.white.opacity(0.96), in: shape)
             } else {
                 content
-                    .glassEffect(.regular.tint(Color.white.opacity(tintOpacity)), in: shape)
+                    .glassEffect(.regular.tint(Color.black.opacity(Swift.max(tintOpacity, 0.24))), in: shape)
             }
         } else {
             content
@@ -24,7 +24,7 @@ struct DetailsShowcaseGlassSurface<S: InsettableShape>: ViewModifier {
                     } else {
                         shape
                             .fill(.ultraThinMaterial)
-                            .overlay(shape.fill(Color.white.opacity(tintOpacity)))
+                            .overlay(shape.fill(Color.black.opacity(Swift.max(tintOpacity, 0.24))))
                     }
                 }
                 .overlay {
@@ -51,11 +51,13 @@ private struct DetailsSectionHeader: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.appFont(size: 26, weight: .semibold))
-                .foregroundColor(.white.opacity(0.95))
+                .foregroundColor(.white.opacity(0.98))
+                .shadow(color: .black.opacity(0.55), radius: 6, y: 2)
             if let subtitle, !subtitle.isEmpty {
                 Text(subtitle)
                     .font(.appFont(size: 16, weight: .medium))
-                    .foregroundColor(.white.opacity(0.68))
+                    .foregroundColor(.white.opacity(0.84))
+                    .shadow(color: .black.opacity(0.50), radius: 4, y: 1)
             }
         }
     }
@@ -70,13 +72,28 @@ struct TvDetailsTaglineSection: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L10n.string("details_tagline", fallback: "Tagline"))
                 .font(.appFont(size: 18, weight: .semibold))
-                .foregroundColor(.white.opacity(0.70))
+                .foregroundColor(.white.opacity(0.90))
+                .shadow(color: .black.opacity(0.55), radius: 4, y: 1)
 
             Text("\u{201C}\(tagline)\u{201D}")
-                .font(.appFont(size: 34, weight: .bold).italic())
+                .font(.appFont(size: 32, weight: .bold).italic())
                 .foregroundColor(.white.opacity(0.98))
-                .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
+                .shadow(color: .black.opacity(0.45), radius: 6, y: 2)
                 .lineLimit(2)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .background {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(Color.black.opacity(0.24))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.20), lineWidth: 0.75)
+                )
         }
         .frame(maxWidth: 1_100, alignment: .leading)
     }
@@ -180,7 +197,8 @@ private struct TvDetailsTrailerCard: View {
 
                 Text(video.name)
                     .font(.appFont(size: 19, weight: .semibold))
-                    .foregroundColor(isFocused ? .white : .white.opacity(0.92))
+                    .foregroundColor(isFocused ? .white : .white.opacity(0.95))
+                    .shadow(color: .black.opacity(0.55), radius: 5, y: 1)
                     .lineLimit(1)
                     .frame(width: 348, alignment: .leading)
 
@@ -190,7 +208,8 @@ private struct TvDetailsTrailerCard: View {
                     Text(video.official ? "Official \(video.type)" : video.type)
                         .font(.appFont(size: 15, weight: .medium))
                 }
-                .foregroundColor(.white.opacity(isFocused ? 0.85 : 0.65))
+                .foregroundColor(.white.opacity(isFocused ? 0.90 : 0.78))
+                .shadow(color: .black.opacity(0.50), radius: 4, y: 1)
                 .lineLimit(1)
             }
             .frame(width: 348, alignment: .leading)
@@ -689,7 +708,11 @@ struct TvDetailsAboutSection: View {
                     }
                 }
             }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 6)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(DetailsShowcaseGlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous), tintOpacity: 0.24))
+            .shadow(color: .black.opacity(0.18), radius: 12, y: 5)
         }
     }
 }
@@ -740,10 +763,12 @@ struct TvDetailsSoundtrackSection: View {
                     Text(soundtrack.title)
                         .font(.appFont(size: 24, weight: .bold))
                         .foregroundColor(.white)
+                        .shadow(color: .black.opacity(0.55), radius: 5, y: 2)
                         .lineLimit(1)
                     Text(subtitleText)
                         .font(.appFont(size: 17, weight: .medium))
-                        .foregroundColor(.white.opacity(0.72))
+                        .foregroundColor(.white.opacity(0.84))
+                        .shadow(color: .black.opacity(0.45), radius: 4, y: 1)
                         .lineLimit(1)
                 }
             }
@@ -753,7 +778,12 @@ struct TvDetailsSoundtrackSection: View {
                     ForEach(Array(trackColumns.enumerated()), id: \.offset) { _, column in
                         VStack(spacing: 10) {
                             ForEach(column) { track in
-                                TvDetailsTrackRow(track: track, onFocus: onFocus, onBack: onBack)
+                                TvDetailsTrackRow(
+                                    track: track,
+                                    albumAppleMusicURL: soundtrack.appleMusicURL,
+                                    onFocus: onFocus,
+                                    onBack: onBack
+                                )
                             }
                         }
                         .frame(width: 400)
@@ -763,9 +793,10 @@ struct TvDetailsSoundtrackSection: View {
             }
             .scrollClipDisabledIfAvailable()
 
-            Text("Album details from Apple Music")
+            Text("Select a track to open in Apple Music · Hold for Spotify")
                 .font(.appFont(size: 15, weight: .medium))
-                .foregroundColor(.white.opacity(0.64))
+                .foregroundColor(.white.opacity(0.76))
+                .shadow(color: .black.opacity(0.45), radius: 4, y: 1)
         }
         .focusSection()
         .onExitCommand { onBack?() }
@@ -774,17 +805,48 @@ struct TvDetailsSoundtrackSection: View {
 
 private struct TvDetailsTrackRow: View {
     let track: DetailsSoundtrackTrack
+    var albumAppleMusicURL: String? = nil
     let onFocus: () -> Void
     var onBack: (() -> Void)? = nil
     @FocusState private var isFocused: Bool
     private let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
 
+    private func openInAppleMusic() {
+        #if os(tvOS) || os(iOS)
+        let target = track.resolvedAppleMusicURL
+            ?? albumAppleMusicURL.flatMap { URL(string: $0) }
+        guard let target else {
+            openInSpotify()
+            return
+        }
+        UIApplication.shared.open(target, options: [:]) { success in
+            if !success {
+                openInSpotify()
+            }
+        }
+        #endif
+    }
+
+    private func openInSpotify() {
+        #if os(tvOS) || os(iOS)
+        if let appURL = track.spotifyAppURL {
+            UIApplication.shared.open(appURL, options: [:]) { success in
+                if !success, let webURL = track.spotifySearchURL {
+                    UIApplication.shared.open(webURL, options: [:], completionHandler: nil)
+                }
+            }
+        } else if let webURL = track.spotifySearchURL {
+            UIApplication.shared.open(webURL, options: [:], completionHandler: nil)
+        }
+        #endif
+    }
+
     var body: some View {
-        Button {} label: {
+        Button(action: openInAppleMusic) {
             HStack(spacing: 14) {
                 Text("\(track.number)")
                     .font(.appFont(size: 17, weight: .semibold))
-                    .foregroundColor(isFocused ? .black.opacity(0.60) : .white.opacity(0.62))
+                    .foregroundColor(isFocused ? .black.opacity(0.60) : .white.opacity(0.72))
                     .frame(width: 28, alignment: .center)
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -794,21 +856,33 @@ private struct TvDetailsTrackRow: View {
                         .lineLimit(1)
                     Text([track.artist, track.durationText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.appFont(size: 15, weight: .medium))
-                        .foregroundColor(isFocused ? .black.opacity(0.64) : .white.opacity(0.70))
+                        .foregroundColor(isFocused ? .black.opacity(0.64) : .white.opacity(0.78))
                         .lineLimit(1)
                 }
 
                 Spacer(minLength: 0)
+
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(isFocused ? .black.opacity(0.55) : .white.opacity(0.55))
             }
             .padding(.horizontal, 16)
             .frame(width: 400, height: 68, alignment: .leading)
-            .modifier(DetailsShowcaseGlassSurface(shape: shape, tintOpacity: 0.14, isFocused: isFocused))
+            .modifier(DetailsShowcaseGlassSurface(shape: shape, tintOpacity: 0.24, isFocused: isFocused))
         }
         .buttonStyle(PosterCardButtonStyle())
         .focused($isFocused)
         .focusEffectDisabledIfAvailable()
         .scaleEffect(isFocused ? 1.03 : 1.0)
         .animation(TVMotion.focusSpring, value: isFocused)
+        .contextMenu {
+            Button(action: openInAppleMusic) {
+                Label("Open in Apple Music", systemImage: "music.note")
+            }
+            Button(action: openInSpotify) {
+                Label("Search in Spotify", systemImage: "magnifyingglass")
+            }
+        }
         .onChange(of: isFocused) { _, focused in
             if focused { onFocus() }
         }

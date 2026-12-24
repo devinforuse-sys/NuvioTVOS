@@ -56,6 +56,29 @@ struct DetailsSoundtrackTrack: Identifiable, Equatable {
     let artist: String
     let durationText: String?
     let previewURL: String?
+    let appleMusicURL: String?
+
+    var spotifySearchURL: URL? {
+        let query = [title, artist].filter { !$0.isEmpty }.joined(separator: " ")
+        guard let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
+            return nil
+        }
+        return URL(string: "https://open.spotify.com/search/\(encoded)")
+    }
+
+    var spotifyAppURL: URL? {
+        let query = [title, artist].filter { !$0.isEmpty }.joined(separator: " ")
+        guard let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
+            return nil
+        }
+        return URL(string: "spotify:search:\(encoded)")
+    }
+
+    var resolvedAppleMusicURL: URL? {
+        guard let raw = appleMusicURL?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty else { return nil }
+        return URL(string: raw)
+    }
 }
 
 /// Soundtrack album details fetched from Apple's public iTunes Search & Lookup API.
@@ -66,6 +89,7 @@ struct DetailsSoundtrack: Equatable {
     let year: String?
     let artworkURL: String?
     let trackCount: Int
+    let appleMusicURL: String?
     let tracks: [DetailsSoundtrackTrack]
 }
 
@@ -137,6 +161,7 @@ enum DetailsSoundtrackService {
             year: bestAlbum.year,
             artworkURL: bestAlbum.artworkURL,
             trackCount: max(bestAlbum.trackCount, tracks.count),
+            appleMusicURL: bestAlbum.appleMusicURL,
             tracks: tracks
         )
         await cache.set(cacheKey, value: soundtrack)
@@ -150,6 +175,7 @@ enum DetailsSoundtrackService {
         let year: String?
         let artworkURL: String?
         let trackCount: Int
+        let appleMusicURL: String?
         let score: Int
     }
 
@@ -235,6 +261,7 @@ enum DetailsSoundtrackService {
                 year: albumYearString,
                 artworkURL: artworkURL,
                 trackCount: trackCount,
+                appleMusicURL: item["collectionViewUrl"] as? String,
                 score: score
             )
             if best == nil || candidate.score > best!.score {
@@ -291,7 +318,8 @@ enum DetailsSoundtrackService {
                     title: trackName,
                     artist: artist,
                     durationText: durationText,
-                    previewURL: item["previewUrl"] as? String
+                    previewURL: item["previewUrl"] as? String,
+                    appleMusicURL: item["trackViewUrl"] as? String
                 )
             )
         }
