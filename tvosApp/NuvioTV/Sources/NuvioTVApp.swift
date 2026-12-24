@@ -21245,9 +21245,54 @@ private struct TVGridHeroSlideshowView: View {
     }
 
     var body: some View {
+        let isPreviewReady = isTrailerPreviewEligible
+            && activeTrailerPreviewIdentity != nil
+            && readyTrailerPreviewIdentity == activeTrailerPreviewIdentity
+            && finishedTrailerPreviewIdentity != activeTrailerPreviewIdentity
         ZStack(alignment: .bottom) {
             if let activeItem {
                 gridHeroContent(activeItem)
+            }
+
+            if isPreviewReady, let activeItem {
+                HStack(spacing: 6) {
+                    Button {
+                        trailerSound.toggle()
+                    } label: {
+                        Image(systemName: trailerSound ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundColor(.white)
+                            .frame(width: 44, height: 40)
+                    }
+                    .buttonStyle(PosterCardButtonStyle())
+                    .focusEffectDisabledIfAvailable()
+                    .accessibilityLabel(trailerSound ? "Mute trailer" : "Unmute trailer")
+
+                    Button {
+                        onSelect(activeItem)
+                    } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundColor(.white)
+                            .frame(width: 44, height: 40)
+                    }
+                    .buttonStyle(PosterCardButtonStyle())
+                    .focusEffectDisabledIfAvailable()
+                    .accessibilityLabel("Open full trailer details")
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background {
+                    Capsule()
+                        .fill(.ultraThinMaterial)
+                        .overlay(Capsule().fill(Color.black.opacity(0.28)))
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75))
+                }
+                .shadow(color: .black.opacity(0.24), radius: 10, y: 4)
+                .padding(.top, 96)
+                .padding(.trailing, 8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .transition(.opacity)
             }
 
             // Apple TV native slider pill
@@ -21263,6 +21308,15 @@ private struct TVGridHeroSlideshowView: View {
                 .offset(y: holdsPage ? 40 : 0)
             }
         }
+        #if os(tvOS)
+        .onPlayPauseCommand {
+            if isPreviewReady {
+                trailerSound.toggle()
+            } else if let activeItem {
+                onPlay(activeItem)
+            }
+        }
+        #endif
         .frame(maxWidth: .infinity)
         .frame(height: 830)
         .background(alignment: .top) {
@@ -21518,7 +21572,7 @@ private struct TVGridHeroSlideshowView: View {
             .id("hero-title-\(item.id)")
             .transition(.opacity)
 
-            // 2. Metadata Row (Apple TV style: Type · Genres · Year · Badge)
+            // 2. Metadata Row (Apple TV style: frosted glass pill for bright-hero legibility)
             heroMetadataRow(item)
                 .id("hero-meta-\(item.id)")
                 .transition(.opacity)
@@ -21526,20 +21580,33 @@ private struct TVGridHeroSlideshowView: View {
             // 2b. "All" rating source: the Details ratings row with icons.
             if homeHeroRatingsEnabled {
                 TvHeroRatingsRow(badges: gridRatingBadges(for: item), iconHeight: 22, fontSize: 19)
-                    .shadow(color: .black.opacity(0.6), radius: 4, y: 2)
                     .id("hero-ratings-\(item.id)")
                     .transition(.opacity)
             }
 
-            // 3. Description (2 lines, clean Apple TV typography)
+            // 3. Description (2 lines, localized frosted glass card for bright-hero legibility)
             if let description = item.description, !description.isEmpty {
                 Text(description)
-                    .font(.appFont(size: 24, weight: .regular))
-                    .foregroundColor(.white.opacity(0.75))
+                    .font(.appFont(size: 22, weight: .medium))
+                    .foregroundColor(.white.opacity(0.96))
                     .lineLimit(2)
-                    .lineSpacing(2)
-                    .frame(maxWidth: 520, alignment: .leading)
-                    .shadow(color: .black.opacity(0.7), radius: 4, y: 2)
+                    .lineSpacing(3)
+                    .frame(maxWidth: 540, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(.ultraThinMaterial)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .fill(Color.black.opacity(0.24))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75)
+                            )
+                    }
+                    .shadow(color: .black.opacity(0.20), radius: 8, y: 2)
                     .id("hero-desc-\(item.id)")
                     .transition(.opacity)
             }
@@ -21629,11 +21696,10 @@ private struct TVGridHeroSlideshowView: View {
     private func heroMetadataRow(_ item: NuvioMeta) -> some View {
         let metadataItems = metadataStrings(for: item)
 
-        // "TV Show · Comedy · Drama" at 24 pt, then the rating in an outlined box.
         HStack(spacing: 10) {
             Text(metadataItems.joined(separator: " · "))
-                .font(.appFont(size: 24, weight: .medium))
-                .foregroundColor(.white.opacity(0.92))
+                .font(.appFont(size: 21, weight: .semibold))
+                .foregroundColor(.white.opacity(0.96))
 
             if let cert = item.certification, !cert.isEmpty {
                 heroBadge(cert)
@@ -21641,7 +21707,15 @@ private struct TVGridHeroSlideshowView: View {
                 heroBadge(badge)
             }
         }
-        .shadow(color: .black.opacity(0.6), radius: 4, y: 2)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .background {
+            Capsule()
+                .fill(.ultraThinMaterial)
+                .overlay(Capsule().fill(Color.black.opacity(0.26)))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.24), lineWidth: 0.75))
+        }
+        .shadow(color: .black.opacity(0.20), radius: 6, y: 2)
     }
 
     @ViewBuilder

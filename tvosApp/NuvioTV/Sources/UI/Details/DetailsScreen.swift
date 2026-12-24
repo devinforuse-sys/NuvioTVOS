@@ -6861,7 +6861,8 @@ struct TvDetailsContent: View {
                             isPaused: isTrailerPausedByUser,
                             isMuted: !trailerSound,
                             onTogglePause: toggleTrailerPause,
-                            onToggleMute: toggleTrailerMute
+                            onToggleMute: toggleTrailerMute,
+                            onFullscreen: presentFullscreenTrailer
                         )
                         .padding(.top, 52)
                         .padding(.trailing, 56)
@@ -6909,6 +6910,11 @@ struct TvDetailsContent: View {
             .background(Color.black.ignoresSafeArea())
             .onExitCommand(perform: handleDetailsBack)
             #if os(tvOS)
+            .onPlayPauseCommand {
+                if isTrailerPlaying && isTrailerRenderReady && !isFullscreenTrailerPresented {
+                    toggleTrailerMute()
+                }
+            }
             .onMoveCommand { _ in
                 clearRestoredCastFocusHandoff()
                 cancelFocusRestoration()
@@ -9647,6 +9653,7 @@ private struct TvDetailsTrailerMiniPill: View {
     let isMuted: Bool
     let onTogglePause: () -> Void
     let onToggleMute: () -> Void
+    var onFullscreen: (() -> Void)? = nil
 
     @FocusState private var focusedControl: Int?
 
@@ -9673,6 +9680,20 @@ private struct TvDetailsTrailerMiniPill: View {
             .buttonStyle(PosterCardButtonStyle())
             .focused($focusedControl, equals: 1)
             .focusEffectDisabledIfAvailable()
+
+            if let onFullscreen {
+                Button(action: onFullscreen) {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundColor(focusedControl == 2 ? .black : .white)
+                        .frame(width: 44, height: 40)
+                        .background(Color.white.opacity(focusedControl == 2 ? 0.96 : 0), in: Capsule())
+                }
+                .buttonStyle(PosterCardButtonStyle())
+                .focused($focusedControl, equals: 2)
+                .focusEffectDisabledIfAvailable()
+                .accessibilityLabel("Fullscreen trailer")
+            }
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 4)

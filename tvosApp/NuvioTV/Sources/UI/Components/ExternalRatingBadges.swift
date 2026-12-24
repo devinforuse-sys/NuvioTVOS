@@ -259,20 +259,32 @@ struct TvHeroRatingsRow: View {
 
     var body: some View {
         let shown = Array(badges.prefix(maxCount))
-        HStack(spacing: iconHeight * 0.8) {
+        HStack(spacing: 10) {
             ForEach(shown) { badge in
                 HStack(spacing: 7) {
                     TvRatingIcon(visual: badge.visual, height: iconHeight)
                     Text(badge.formattedValue)
                         .font(.appFont(size: fontSize, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.82))
+                        .foregroundColor(.white.opacity(0.98))
                         .lineLimit(1)
                         .fixedSize()
                 }
+                .padding(.horizontal, 12)
+                .frame(height: iconHeight + 12)
+                .background {
+                    Capsule()
+                        .fill(.ultraThinMaterial)
+                        .overlay(Capsule().fill(Color.black.opacity(0.28)))
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
+                        )
+                }
+                .shadow(color: .black.opacity(0.20), radius: 6, y: 2)
                 .transition(.opacity)
             }
         }
-        .frame(height: iconHeight + 4, alignment: .leading)
+        .frame(height: iconHeight + 14, alignment: .leading)
         .animation(.easeOut(duration: 0.25), value: shown.map(\.id))
     }
 }
