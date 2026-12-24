@@ -1738,9 +1738,7 @@ struct ContentView: View {
         } else {
             pendingDetailsPlaybackRequestID = nil
         }
-        withAnimation(TVMotion.pageOpen) {
-            activeScreen = .details(id: id, type: type)
-        }
+        activeScreen = .details(id: id, type: type)
     }
 
     private func collectionContext(
@@ -4065,8 +4063,11 @@ struct ContentView: View {
                 // nothing to refract) — it's only `.disabled` so its cards can't
                 // steal focus, and the menu re-grabs focus if the engine drifts.
                 .opacity(fullScreenOverlayPresented ? 0 : 1)
-                .scaleEffect(isDetailsScreenShown ? 0.965 : 1.0)
-                .animation(isDetailsScreenShown ? TVMotion.pageOpen : TVMotion.pageClose, value: isDetailsScreenShown)
+                // Keep Home solid underneath as Details opens/closes so both screens never go
+                // half-transparent over the black window (no black blink or GPU scale stutter).
+                .transaction(value: isDetailsScreenShown) { transaction in
+                    transaction.animation = nil
+                }
 
             if case .details(let contentId, let contentType) = activeScreen {
                 detailsScreen(contentId: contentId, contentType: contentType)
@@ -21246,50 +21247,64 @@ private struct TVGridHeroSlideshowView: View {
     }
 
     var body: some View {
-        let isPreviewReady = isTrailerPreviewEligible
+        let isPreviewActive = isTrailerPreviewEligible
             && activeTrailerPreviewIdentity != nil
-            && readyTrailerPreviewIdentity == activeTrailerPreviewIdentity
             && finishedTrailerPreviewIdentity != activeTrailerPreviewIdentity
         ZStack(alignment: .bottom) {
             if let activeItem {
                 gridHeroContent(activeItem)
             }
 
-            if isPreviewReady, let activeItem {
-                HStack(spacing: 6) {
+            if isPreviewActive, let activeItem {
+                HStack(spacing: 10) {
                     Button {
                         trailerSound.toggle()
                     } label: {
-                        Image(systemName: trailerSound ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundColor(.white)
-                            .frame(width: 44, height: 40)
+                        HStack(spacing: 7) {
+                            Image(systemName: trailerSound ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                                .font(.system(size: 16, weight: .bold))
+                            Text(trailerSound ? "Sound On · ⏯" : "Muted · ⏯")
+                                .font(.appFont(size: 15, weight: .semibold))
+                                .lineLimit(1)
+                        }
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 12)
+                        .frame(height: 38)
                     }
                     .buttonStyle(PosterCardButtonStyle())
                     .focusEffectDisabledIfAvailable()
                     .accessibilityLabel(trailerSound ? "Mute trailer" : "Unmute trailer")
 
+                    Rectangle()
+                        .fill(Color.white.opacity(0.24))
+                        .frame(width: 1, height: 22)
+
                     Button {
                         onSelect(activeItem)
                     } label: {
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
-                            .font(.system(size: 17, weight: .bold))
-                            .foregroundColor(.white)
-                            .frame(width: 44, height: 40)
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                .font(.system(size: 15, weight: .bold))
+                            Text("Fullscreen")
+                                .font(.appFont(size: 15, weight: .semibold))
+                                .lineLimit(1)
+                        }
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 12)
+                        .frame(height: 38)
                     }
                     .buttonStyle(PosterCardButtonStyle())
                     .focusEffectDisabledIfAvailable()
-                    .accessibilityLabel("Open full trailer details")
+                    .accessibilityLabel("Open trailer fullscreen in details")
                 }
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 6)
                 .padding(.vertical, 4)
                 .background {
                     Capsule()
-                        .fill(.ultraThinMaterial)
-                        .overlay(Capsule().fill(Color.black.opacity(0.28)))
+                        .fill(Color.black.opacity(0.46))
                         .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75))
                 }
-                .shadow(color: .black.opacity(0.24), radius: 10, y: 4)
+                .shadow(color: .black.opacity(0.26), radius: 10, y: 4)
                 .padding(.top, 96)
                 .padding(.trailing, 8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
@@ -21311,7 +21326,7 @@ private struct TVGridHeroSlideshowView: View {
         }
         #if os(tvOS)
         .onPlayPauseCommand {
-            if isPreviewReady {
+            if isPreviewActive {
                 trailerSound.toggle()
             } else if let activeItem {
                 onPlay(activeItem)

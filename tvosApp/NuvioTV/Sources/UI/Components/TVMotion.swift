@@ -64,13 +64,14 @@ extension AnyTransition {
         )
     }
 
-    /// Details transition: cinematic Apple TV depth zoom-in on open and gentle zoom-out
-    /// dissolve back to Home with focus-safe removal.
+    /// Details transition: covers Home immediately on insertion (preventing a black blink or
+    /// GPU double-composite stutter) while internal content glides in smoothly, then recedes
+    /// with gentle depth scaling on exit back to Home.
     static var tvOSDetails: AnyTransition {
         .asymmetric(
-            insertion: .opacity.combined(with: .scale(scale: 1.04)),
+            insertion: .identity,
             removal: .opacity
-                .combined(with: .scale(scale: 0.965))
+                .combined(with: .scale(scale: 0.985))
                 .combined(
                     with: .modifier(
                         active: LeavingScreenModifier(isLeaving: true),

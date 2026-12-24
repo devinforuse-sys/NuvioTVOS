@@ -9532,35 +9532,24 @@ private struct TvDetailsSummary: View {
             }
 
             if let description = meta.description, !description.isEmpty {
-                HStack(alignment: .center, spacing: 14) {
-                    Text(description)
-                        .font(.appFont(size: 20, weight: .medium))
-                        .foregroundColor(.white.opacity(0.98))
-                        .lineSpacing(4)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .shadow(color: .black.opacity(0.45), radius: 5, y: 1)
-                        .frame(maxWidth: 620, alignment: .leading)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background {
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(.ultraThinMaterial)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .fill(Color.black.opacity(0.24))
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75)
-                                )
-                        }
-
-                    if let onMoreSynopsis {
-                        TvDetailsMorePillButton(action: onMoreSynopsis)
+                Text(description)
+                    .font(.appFont(size: 19, weight: .medium))
+                    .foregroundColor(.white.opacity(0.98))
+                    .lineSpacing(4)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .shadow(color: .black.opacity(0.45), radius: 5, y: 1)
+                    .frame(maxWidth: 780, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .background {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Color.black.opacity(0.32))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.75)
+                            )
                     }
-                }
-                .focusSection()
             }
 
             if !externalRatingBadges.isEmpty {
@@ -9715,9 +9704,9 @@ private struct TvDetailsTrailerMiniPill: View {
         HStack(spacing: 4) {
             Button(action: onTogglePause) {
                 Image(systemName: isPaused ? "play.fill" : "pause.fill")
-                    .font(.system(size: 18, weight: .bold))
+                    .font(.system(size: 17, weight: .bold))
                     .foregroundColor(focusedControl == 0 ? .black : .white)
-                    .frame(width: 44, height: 40)
+                    .frame(width: 42, height: 38)
                     .background(Color.white.opacity(focusedControl == 0 ? 0.96 : 0), in: Capsule())
             }
             .buttonStyle(PosterCardButtonStyle())
@@ -9725,11 +9714,17 @@ private struct TvDetailsTrailerMiniPill: View {
             .focusEffectDisabledIfAvailable()
 
             Button(action: onToggleMute) {
-                Image(systemName: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(focusedControl == 1 ? .black : .white)
-                    .frame(width: 44, height: 40)
-                    .background(Color.white.opacity(focusedControl == 1 ? 0.96 : 0), in: Capsule())
+                HStack(spacing: 6) {
+                    Image(systemName: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                        .font(.system(size: 16, weight: .bold))
+                    Text(isMuted ? "Muted · ⏯" : "Sound · ⏯")
+                        .font(.appFont(size: 15, weight: .semibold))
+                        .lineLimit(1)
+                }
+                .foregroundColor(focusedControl == 1 ? .black : .white)
+                .padding(.horizontal, 12)
+                .frame(height: 38)
+                .background(Color.white.opacity(focusedControl == 1 ? 0.96 : 0), in: Capsule())
             }
             .buttonStyle(PosterCardButtonStyle())
             .focused($focusedControl, equals: 1)
@@ -9737,11 +9732,17 @@ private struct TvDetailsTrailerMiniPill: View {
 
             if let onFullscreen {
                 Button(action: onFullscreen) {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundColor(focusedControl == 2 ? .black : .white)
-                        .frame(width: 44, height: 40)
-                        .background(Color.white.opacity(focusedControl == 2 ? 0.96 : 0), in: Capsule())
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .font(.system(size: 15, weight: .bold))
+                        Text("Fullscreen")
+                            .font(.appFont(size: 15, weight: .semibold))
+                            .lineLimit(1)
+                    }
+                    .foregroundColor(focusedControl == 2 ? .black : .white)
+                    .padding(.horizontal, 12)
+                    .frame(height: 38)
+                    .background(Color.white.opacity(focusedControl == 2 ? 0.96 : 0), in: Capsule())
                 }
                 .buttonStyle(PosterCardButtonStyle())
                 .focused($focusedControl, equals: 2)
@@ -9751,8 +9752,12 @@ private struct TvDetailsTrailerMiniPill: View {
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 4)
-        .modifier(TvGlassPillSurface())
-        .shadow(color: .black.opacity(0.22), radius: 10, y: 4)
+        .background {
+            Capsule()
+                .fill(Color.black.opacity(0.46))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75))
+        }
+        .shadow(color: .black.opacity(0.24), radius: 10, y: 4)
         .animation(TVMotion.focusSpring, value: focusedControl)
     }
 }

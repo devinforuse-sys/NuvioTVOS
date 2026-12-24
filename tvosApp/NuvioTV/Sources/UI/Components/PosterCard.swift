@@ -542,6 +542,38 @@ struct PosterCard: View {
                     )
                     .transition(.opacity)
                 }
+
+                if isTrailerPreviewVisible {
+                    VStack {
+                        HStack {
+                            Spacer()
+                            HStack(spacing: 5) {
+                                Image(systemName: trailerPreviewSound ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                                    .font(.system(size: 13, weight: .bold))
+                                Text(trailerPreviewSound ? "Sound · ⏯" : "Muted · ⏯")
+                                    .font(.appFont(size: 13, weight: .semibold))
+                            }
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background {
+                                Capsule()
+                                    .fill(Color.black.opacity(0.52))
+                                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75))
+                            }
+                            .shadow(color: .black.opacity(0.28), radius: 6, y: 2)
+                        }
+                        Spacer()
+                    }
+                    .padding(12)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+                }
+            }
+            .onPlayPauseCommand {
+                if isTrailerPreviewActive || isTrailerPreviewVisible {
+                    trailerPreviewSound.toggle()
+                }
             }
             .animation(.easeInOut(duration: 0.32), value: isTrailerPreviewVisible)
             .animation(.easeInOut(duration: 0.32), value: didFinishTrailerPreview)

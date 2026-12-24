@@ -455,74 +455,112 @@ struct NetworkBrowseRail: View, Equatable {
 }
 
 /// Movies and series associated with a TMDB actor, director, or creator.
+/// Redesigned to match the Apple TV glass Details aesthetic: vibrant blurred backdrop,
+/// expanded biography/synopsis on top, frosted metadata pills, interactive Movies/TV
+/// filter pills, and a chronological year-by-year filmography.
 struct PersonBrowseView: View {
     let person: TmdbPersonMetadata
     let onSelect: (RelatedTitle) -> Void
     let onBack: () -> Void
 
+    private enum CreditFilter: String, CaseIterable, Identifiable {
+        case all = "All"
+        case movies = "Movies"
+        case series = "TV Shows"
+        var id: String { rawValue }
+    }
+
+    private struct YearSection: Identifiable, Equatable {
+        let id: String
+        let yearLabel: String
+        let items: [RelatedTitle]
+    }
+
     @State private var detail: ScenePersonDetail? = nil
-    /// Made once from `detail`: as a computed property it was made again (every title mapped)
-    /// several times on every redraw.
-    @State private var rails: [TmdbNetworkBrowseRail] = []
+    /// Fallback rails for AniList pages when ScenePersonDetail credits aren't separated by year.
+    @State private var aniListRails: [TmdbNetworkBrowseRail] = []
     /// An AniList title's voice actor or character, from AniList instead of TMDB.
     @State private var aniListPage: AniListPeople.Page? = nil
     @State private var isLoading = true
+    @State private var selectedFilter: CreditFilter = .all
     @State private var scrollOffset: CGFloat = 0
-    /// tvOS doesn't scroll the page: Core Animation moves it to the rail focus is in.
+    /// tvOS doesn't scroll the page: Core Animation moves it smoothly to the section focus is in.
     @State private var railTops = TVScrollTops()
+    @State private var lastScrolledSectionKey: String? = nil
     @FocusState private var focusedCardID: String?
+    @FocusState private var focusedFilter: CreditFilter?
     @FocusState private var placeholderFocused: Bool
     @AppStorage(SettingsKey.amoled) private var amoled = false
     @AppStorage(SettingsKey.bodyColor) private var bodyColor = SettingsBackground.charcoal.rawValue
 
     private var displayName: String { detail?.name ?? AniListPeople.name(for: person) ?? person.name }
 
-    private static func makeRails(from detail: ScenePersonDetail?) -> [TmdbNetworkBrowseRail] {
+    private var allCredits: [ScenePersonMediaCredit] {
         guard let detail else { return [] }
-        var list: [TmdbNetworkBrowseRail] = []
-        if !detail.movies.isEmpty {
-            list.append(
-                TmdbNetworkBrowseRail(
-                    id: "movies",
-                    title: L10n.format("details_movies_count", fallback: "Movies • %d", detail.movies.count),
-                    items: detail.movies.map(\.asRelatedTitle)
-                )
-            )
+        switch selectedFilter {
+        case .all:
+            return detail.movies + detail.series
+        case .movies:
+            return detail.movies
+        case .series:
+            return detail.series
         }
-        if !detail.series.isEmpty {
-            list.append(
-                TmdbNetworkBrowseRail(
-                    id: "series",
-                    title: L10n.format("details_series_count", fallback: "Series • %d", detail.series.count),
-                    items: detail.series.map(\.asRelatedTitle)
-                )
-            )
+    }
+
+    private var yearSections: [YearSection] {
+        if person.hasAniListPage && !aniListRails.isEmpty {
+            return aniListRails.map { rail in
+                YearSection(id: "anilist-\(rail.id)", yearLabel: rail.title, items: rail.items)
+            }
         }
-        return list
+        var grouped: [String: [RelatedTitle]] = [:]
+        var seen = Set<String>()
+        for credit in allCredits {
+            let related = credit.asRelatedTitle
+            let dedupeKey = "\(credit.mediaType)|\(credit.tmdbId)"
+            guard seen.insert(dedupeKey).inserted else { continue }
+            let rawYear = (credit.releaseYear ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let yearKey = rawYear.count >= 4 ? String(rawYear.prefix(4)) : "TBA"
+            grouped[yearKey, default: []].append(related)
+        }
+        let sortedYears = grouped.keys.sorted { lhs, rhs in
+            if lhs == "TBA" { return false }
+            if rhs == "TBA" { return true }
+            return lhs > rhs
+        }
+        return sortedYears.map { year in
+            let items = (grouped[year] ?? []).sorted { ($0.rating ?? 0) > ($1.rating ?? 0) }
+            return YearSection(id: "year-\(year)", yearLabel: year, items: items)
+        }
+    }
+
+    private var careerSpanText: String? {
+        guard let detail else { return nil }
+        let years = (detail.movies + detail.series)
+            .compactMap { $0.releaseYear?.prefix(4) }
+            .compactMap { Int($0) }
+            .filter { $0 > 1900 && $0 < 2100 }
+        guard let minYear = years.min(), let maxYear = years.max() else { return nil }
+        return minYear == maxYear ? "\(minYear)" : "\(minYear)–\(maxYear)"
     }
 
     private var backdropURL: URL? {
         if let aniListBackdrop = aniListPage?.backdropURL { return aniListBackdrop }
         let movieBackdrop = detail?.movies.compactMap(\.backdropURL).first
         let seriesBackdrop = detail?.series.compactMap(\.backdropURL).first
-        return movieBackdrop ?? seriesBackdrop
+        return movieBackdrop ?? seriesBackdrop ?? detail?.profileURL
     }
 
-    private var scrollShadowProgress: CGFloat {
-        min(max(scrollOffset / CompanyBrowseScrollTracker.shadowDistance, 0), 1)
+    private var scrollProgress: CGFloat {
+        min(max(scrollOffset / 120, 0), 1)
     }
 
     var body: some View {
         ZStack(alignment: .top) {
             backdrop
 
-            Color.black
-                .opacity(0.78 * scrollShadowProgress)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-
             ScrollView {
-                VStack(alignment: .leading, spacing: 34) {
+                VStack(alignment: .leading, spacing: 30) {
                     GeometryReader { geometry in
                         Color.clear
                             .preference(
@@ -531,37 +569,71 @@ struct PersonBrowseView: View {
                             )
                     }
                     .frame(height: 0)
+                    .modifier(TVScrollTopReader(key: "person-hero", tops: railTops, space: "person-browse-content"))
 
                     hero
+
+                    if !isLoading && !person.hasAniListPage && ((detail?.movies.count ?? 0) > 0 || (detail?.series.count ?? 0) > 0) {
+                        filterBar
+                            .padding(.horizontal, 80)
+                            .modifier(TVScrollTopReader(key: "person-filters", tops: railTops, space: "person-browse-content"))
+                    }
 
                     if isLoading {
                         ProgressView()
                             .scaleEffect(1.6)
-                            .frame(maxWidth: .infinity, minHeight: 260)
-                    } else if rails.isEmpty {
+                            .frame(maxWidth: .infinity, minHeight: 240)
+                    } else if yearSections.isEmpty {
                         Text(L10n.format("details_no_titles_found_for_person", fallback: "No movies or series found for %@", displayName))
-                            .font(.system(size: 30, weight: .medium))
-                            .foregroundColor(.white.opacity(0.7))
-                            .frame(maxWidth: .infinity, minHeight: 260)
+                            .font(.appFont(size: 26, weight: .medium))
+                            .foregroundColor(.white.opacity(0.82))
+                            .frame(maxWidth: .infinity, minHeight: 240)
                     } else {
-                        ForEach(rails) { rail in
-                            NetworkBrowseRail(
-                                rail: rail,
-                                externalFocus: $focusedCardID,
-                                // Whom the voice actor plays in each title.
-                                alwaysShowLabels: person.hasAniListPage,
-                                movesByCA: true,
-                                onFocusRail: {
-                                    railTops.move(to: rail.id, margin: TVBrowsePageMove.margin, toTop: rail.id == rails.first?.id)
-                                },
-                                onSelect: onSelect
-                            )
-                            .equatable()
-                            .modifier(TVScrollTopReader(key: rail.id, tops: railTops, space: "person-browse-content"))
+                        ForEach(yearSections) { section in
+                            VStack(alignment: .leading, spacing: 14) {
+                                HStack(spacing: 12) {
+                                    Text(section.yearLabel)
+                                        .font(.appFont(size: 28, weight: .bold))
+                                        .foregroundColor(.white)
+                                        .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
+
+                                    if !person.hasAniListPage {
+                                        Text("\(section.items.count)")
+                                            .font(.appFont(size: 16, weight: .bold))
+                                            .foregroundColor(.white.opacity(0.92))
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 4)
+                                            .background(Color.black.opacity(0.36), in: Capsule())
+                                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.24), lineWidth: 0.75))
+                                    }
+                                }
+                                .padding(.horizontal, 80)
+
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(alignment: .top, spacing: 24) {
+                                        ForEach(section.items) { item in
+                                            ProductionBrowseCard(
+                                                title: item,
+                                                alwaysShowLabels: true,
+                                                externalFocus: $focusedCardID,
+                                                onFocus: {
+                                                    scrollToSection(section.id)
+                                                },
+                                                onSelect: { onSelect(item) }
+                                            )
+                                        }
+                                    }
+                                    .padding(.horizontal, 80)
+                                    .padding(.vertical, 16)
+                                }
+                                .scrollClipDisabledIfAvailable()
+                            }
+                            .focusSection()
+                            .modifier(TVScrollTopReader(key: section.id, tops: railTops, space: "person-browse-content"))
                         }
                     }
                 }
-                .padding(.bottom, 70)
+                .padding(.bottom, 96)
                 .background {
                     TVScrollViewFinder(box: railTops.scrollBox)
                         .frame(width: 1, height: 1)
@@ -576,15 +648,13 @@ struct PersonBrowseView: View {
             .coordinateSpace(name: "person-browse-scroll")
             .modifier(CompanyBrowseScrollTracker(offset: $scrollOffset))
 
-            CompanyBrowseScrollTransitionShadow(progress: scrollShadowProgress)
-
-            if isLoading || rails.isEmpty {
+            if isLoading || yearSections.isEmpty {
                 placeholderFocusAnchor
             }
         }
-        .defaultFocusIfAvailable($focusedCardID, rails.first?.items.first?.id)
-        .onChange(of: rails.first?.items.first?.id) { _, newFirstID in
-            if focusedCardID == nil, let newFirstID {
+        .defaultFocusIfAvailable($focusedCardID, yearSections.first?.items.first?.id)
+        .onChange(of: yearSections.first?.items.first?.id) { _, newFirstID in
+            if focusedCardID == nil, focusedFilter == nil, let newFirstID {
                 focusedCardID = newFirstID
             }
         }
@@ -596,124 +666,109 @@ struct PersonBrowseView: View {
                 let page = await AniListPeople.page(for: person)
                 aniListPage = page
                 detail = page?.detail
-                rails = page?.rails ?? []
+                aniListRails = page?.rails ?? []
             } else {
                 let provider = TmdbSceneCastProvider()
-                let loaded = await provider.fetchPersonDetail(for: person)
-                detail = loaded
-                rails = Self.makeRails(from: loaded)
+                detail = await provider.fetchPersonDetail(for: person)
             }
             isLoading = false
-            if focusedCardID == nil, let firstID = rails.first?.items.first?.id {
+            if focusedCardID == nil, let firstID = yearSections.first?.items.first?.id {
                 focusedCardID = firstID
             }
         }
     }
 
+    private func scrollToSection(_ key: String) {
+        guard lastScrolledSectionKey != key else { return }
+        lastScrolledSectionKey = key
+        let isTop = key == "person-hero" || key == "person-filters"
+        railTops.move(to: key, margin: isTop ? 0 : 120, toTop: key == "person-hero")
+    }
+
+    private var filterBar: some View {
+        HStack(spacing: 12) {
+            ForEach(CreditFilter.allCases) { filter in
+                let count: Int = {
+                    switch filter {
+                    case .all: return (detail?.movies.count ?? 0) + (detail?.series.count ?? 0)
+                    case .movies: return detail?.movies.count ?? 0
+                    case .series: return detail?.series.count ?? 0
+                    }
+                }()
+                let isSelected = selectedFilter == filter
+                let isFocused = focusedFilter == filter
+                Button {
+                    withAnimation(TVMotion.filterChange) {
+                        selectedFilter = filter
+                        lastScrolledSectionKey = nil
+                    }
+                    scrollToSection("person-filters")
+                } label: {
+                    Text("\(filter.rawValue) (\(count))")
+                        .font(.appFont(size: 18, weight: .semibold))
+                        .foregroundColor((isSelected || isFocused) ? .black : .white.opacity(0.95))
+                        .padding(.horizontal, 20)
+                        .frame(height: 42)
+                        .background {
+                            Capsule()
+                                .fill((isSelected || isFocused) ? Color.white.opacity(0.96) : Color.black.opacity(0.32))
+                                .overlay(
+                                    Capsule()
+                                        .strokeBorder(Color.white.opacity((isSelected || isFocused) ? 0.65 : 0.24), lineWidth: 0.75)
+                                )
+                        }
+                        .shadow(color: .black.opacity(isFocused ? 0.30 : 0.14), radius: isFocused ? 14 : 6, y: isFocused ? 6 : 2)
+                }
+                .buttonStyle(PosterCardButtonStyle())
+                .focused($focusedFilter, equals: filter)
+                .focusEffectDisabledIfAvailable()
+                .scaleEffect(isFocused ? 1.06 : 1.0)
+                .animation(TVMotion.focusSpring, value: isFocused)
+                .onChange(of: isFocused) { _, focused in
+                    if focused { scrollToSection("person-hero") }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .focusSection()
+    }
+
     private var backdrop: some View {
         let backdropColor = Color.nuvioBackground(amoled: amoled, body: bodyColor)
 
-        return ZStack(alignment: .top) {
+        return ZStack {
             backdropColor
                 .ignoresSafeArea()
 
             if let backdropURL {
-                ZStack {
-                    // An overlay of a fixed frame, so the picture never sets the page's width:
-                    // AniList's banner (about 4.75 : 1) filled to this height is wider than the
-                    // screen and pushed the whole page sideways.
-                    Color.clear
-                        .frame(maxWidth: .infinity, maxHeight: 520)
-                        .overlay {
-                            AsyncImage(url: backdropURL) { phase in
-                                if case .success(let image) = phase {
-                                    image
-                                        .resizable()
-                                        .scaledToFill()
-                                }
-                            }
-                        }
-                        .clipped()
-                        .blur(radius: 8, opaque: true)
-
-                    GeometryReader { proxy in
-                        LinearGradient(
-                            stops: [
-                                .init(color: backdropColor.opacity(0.96), location: 0),
-                                .init(color: backdropColor.opacity(0.86), location: 0.25),
-                                .init(color: backdropColor.opacity(0.64), location: 0.50),
-                                .init(color: backdropColor.opacity(0.34), location: 0.70),
-                                .init(color: backdropColor.opacity(0.10), location: 0.88),
-                                .init(color: .clear, location: 1)
-                            ],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                        .frame(width: proxy.size.width * 0.76)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                AsyncImage(url: backdropURL) { phase in
+                    if case .success(let image) = phase {
+                        image
+                            .resizable()
+                            .scaledToFill()
                     }
-
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0.0),
-                            .init(color: backdropColor.opacity(0.4), location: 0.35),
-                            .init(color: backdropColor.opacity(0.85), location: 0.7),
-                            .init(color: backdropColor, location: 1.0)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
                 }
-                .frame(maxWidth: .infinity, maxHeight: 520)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .blur(radius: 34, opaque: true)
                 .clipped()
+                .ignoresSafeArea()
+
+                // Soft uniform ambient veil (no dark side walls) keeping text crisp on bright photos.
+                Color.black
+                    .opacity(0.30 + 0.12 * scrollProgress)
+                    .ignoresSafeArea()
             }
         }
-        .ignoresSafeArea()
         .allowsHitTesting(false)
     }
 
     private var hero: some View {
-        HStack(alignment: .bottom, spacing: 50) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(categoryLabel)
-                    .font(.system(size: 32, weight: .medium))
-                    .foregroundColor(.white.opacity(0.72))
-
-                Text(displayName)
-                    .font(.system(size: 64, weight: .bold))
-                    .foregroundColor(.white)
-                    .lineLimit(2)
-
-                let metaParts = [
-                    aniListPage?.nativeName,
-                    detail?.birthInfo,
-                    detail?.placeOfBirth
-                ].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-
-                if !metaParts.isEmpty {
-                    Text(metaParts.joined(separator: " • "))
-                        .font(.system(size: 26, weight: .regular))
-                        .foregroundColor(.white.opacity(0.68))
-                        .lineLimit(2)
-                }
-
-                if let bio = detail?.biography, !bio.isEmpty {
-                    Text(bio)
-                        .font(.system(size: 20, weight: .regular))
-                        .foregroundColor(.white.opacity(0.82))
-                        .lineSpacing(4)
-                        .lineLimit(4)
-                        .padding(.top, 4)
-                }
-            }
-
-            Spacer(minLength: 20)
-
-            // Right-side portrait card matching streaming service logo / hero style
+        HStack(alignment: .top, spacing: 44) {
+            // Round portrait matching the Details Cast look requested by the user.
             ZStack {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Color.white.opacity(0.08))
-                    .frame(width: 200, height: 280)
+                Circle()
+                    .fill(Color.white.opacity(0.12))
+                    .frame(width: 210, height: 210)
 
                 let profileURL = detail?.profileURL ?? AniListPeople.portrait(for: person) ?? person.profileURL.flatMap(URL.init)
                 if let profileURL {
@@ -723,8 +778,8 @@ struct PersonBrowseView: View {
                             image
                                 .resizable()
                                 .scaledToFill()
-                                .frame(width: 200, height: 280)
-                                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                                .frame(width: 210, height: 210)
+                                .clipShape(Circle())
                         case .failure, .empty:
                             personFallback
                         @unknown default:
@@ -736,14 +791,71 @@ struct PersonBrowseView: View {
                 }
             }
             .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(Color.white.opacity(0.18), lineWidth: 1.5)
+                Circle()
+                    .strokeBorder(Color.white.opacity(0.32), lineWidth: 1.5)
             )
-            .shadow(color: Color.black.opacity(0.55), radius: 20, y: 8)
+            .shadow(color: .black.opacity(0.32), radius: 22, y: 10)
+
+            VStack(alignment: .leading, spacing: 14) {
+                Text(displayName)
+                    .font(.appFont(size: 54, weight: .bold))
+                    .foregroundColor(.white)
+                    .shadow(color: .black.opacity(0.45), radius: 6, y: 2)
+                    .lineLimit(2)
+
+                // Frosted metadata pills
+                let pills: [String] = [
+                    categoryLabel,
+                    aniListPage?.nativeName,
+                    detail?.birthInfo,
+                    detail?.placeOfBirth,
+                    careerSpanText
+                ].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+
+                if !pills.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            ForEach(Array(pills.enumerated()), id: \.offset) { _, label in
+                                Text(label)
+                                    .font(.appFont(size: 16, weight: .semibold))
+                                    .foregroundColor(.white.opacity(0.96))
+                                    .padding(.horizontal, 14)
+                                    .frame(height: 34)
+                                    .background(Color.black.opacity(0.32), in: Capsule())
+                                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.24), lineWidth: 0.75))
+                            }
+                        }
+                    }
+                }
+
+                // Expanded biography / synopsis card right on top
+                if let bio = detail?.biography?.trimmingCharacters(in: .whitespacesAndNewlines), !bio.isEmpty {
+                    Text(bio)
+                        .font(.appFont(size: 18, weight: .regular))
+                        .foregroundColor(.white.opacity(0.96))
+                        .lineSpacing(4)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 14)
+                        .background {
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .fill(Color.black.opacity(0.32))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75)
+                                )
+                        }
+                        .frame(maxWidth: 1_120, alignment: .leading)
+                }
+            }
+
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, 80)
-        .padding(.top, 72)
-        .frame(maxWidth: .infinity, minHeight: 390, alignment: .bottom)
+        .padding(.top, 78)
+        .padding(.bottom, 10)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     private var categoryLabel: String {
@@ -757,7 +869,7 @@ struct PersonBrowseView: View {
             .resizable()
             .scaledToFit()
             .frame(width: 80, height: 80)
-            .foregroundColor(.white.opacity(0.35))
+            .foregroundColor(.white.opacity(0.45))
     }
 
     private var placeholderFocusAnchor: some View {
@@ -867,22 +979,25 @@ struct ProductionBrowseCard: View {
                 )
                 .overlay(
                     shape.stroke(
-                        isFocused ? AppFocusOutline.color : .clear,
-                        lineWidth: focusHighlighter ? AppFocusOutline.emphasizedWidth : AppFocusOutline.width
+                        isFocused && focusHighlighter ? AppFocusOutline.color : .clear,
+                        lineWidth: focusHighlighter ? AppFocusOutline.emphasizedWidth : 0
                     )
                 )
                 .shadow(
-                    color: .black.opacity(isFocused ? 0.5 : 0),
-                    radius: isFocused ? 16 : 0
+                    color: .black.opacity(isFocused ? TVAppHome.focusShadowOpacity : 0.14),
+                    radius: isFocused ? TVAppHome.focusShadowRadius : 8,
+                    y: isFocused ? TVAppHome.focusShadowY : 4
                 )
 
                 if posterLabels || alwaysShowLabels {
                     VStack(alignment: .leading, spacing: 3) {
-                        MarqueeText(title.name, size: 20, weight: .semibold,
-                                    color: isFocused ? .white : .white.opacity(0.78), isActive: isFocused)
+                        MarqueeText(title.name, size: 19, weight: .semibold,
+                                    color: isFocused ? .white : .white.opacity(0.92), isActive: isFocused)
+                            .shadow(color: .black.opacity(0.55), radius: 4, y: 1)
                         Text(subtitle)
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundColor(.white.opacity(0.45))
+                            .font(.appFont(size: 15, weight: .medium))
+                            .foregroundColor(.white.opacity(isFocused ? 0.88 : 0.72))
+                            .shadow(color: .black.opacity(0.45), radius: 4, y: 1)
                             .lineLimit(1)
                     }
                     .frame(width: TmdbBrowseGridMetrics.scaledWidth(cardSizeScale), alignment: .leading)
@@ -896,15 +1011,9 @@ struct ProductionBrowseCard: View {
             meta: title.asMeta,
             onOpenDetails: onSelect
         )
-        .scaleEffect(isFocused ? 1.06 : 1)
-        .animation(
-            smoothFocus
-                ? (AppleTVCapability.current.supportsLiquidGlass
-                    ? .spring(response: 0.28, dampingFraction: 0.75)
-                    : .easeOut(duration: 0.14))
-                : nil,
-            value: isFocused
-        )
+        .scaleEffect(isFocused ? 1.055 : 1)
+        .offset(y: isFocused ? TVAppHome.focusLiftY : 0)
+        .animation(smoothFocus ? TVMotion.focusSpring : nil, value: isFocused)
         .zIndex(isFocused ? 1 : 0)
         .onChange(of: isFocused) { _, focused in
             if focused { onFocus?() }
