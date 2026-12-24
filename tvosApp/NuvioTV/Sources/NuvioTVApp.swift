@@ -12483,13 +12483,14 @@ struct TVHomeView: View {
         focusWork.verticalScrollBox.hold(
             target.y,
             axis: .vertical,
-            for: animated ? (fast ? 0.35 : 0.45) : 0.25
+            for: animated ? (fast ? 0.56 : 0.72) : 0.25
         )
         TVScrollMove.move(
             scrollView,
             to: target,
             animated: animated,
-            duration: fast ? 0.18 : 0.3
+            duration: fast ? 0.44 : 0.62,
+            damping: 0.98
         )
         return true
     }

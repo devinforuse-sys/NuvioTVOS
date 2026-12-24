@@ -54,13 +54,13 @@ enum TVHomeLayout {
     /// Section title line (~30pt) + VStack spacing under the title (~10pt) + slack.
     static let rowTitleBlock: CGFloat = 56
 
-    /// Horizontal strip motion preserving momentum across continuous remote presses.
-    static let scrollAnimation = Animation.interactiveSpring(response: 0.38, dampingFraction: 0.92, blendDuration: 0.24)
+    /// Horizontal strip motion preserving calm Apple TV momentum across continuous remote presses.
+    static let scrollAnimation = Animation.interactiveSpring(response: 0.52, dampingFraction: 0.96, blendDuration: 0.28)
     /// A focused card growing into its backdrop, and the cards beside it making room.
     /// The card and the row use the same curve, so the gap between them stays even.
-    static let backdropExpandAnimation = Animation.spring(response: 0.54, dampingFraction: 1.0)
+    static let backdropExpandAnimation = Animation.spring(response: 0.58, dampingFraction: 1.0)
     /// The backdrop shrinking back to a poster as focus moves on.
-    static let backdropCollapseAnimation = Animation.spring(response: 0.38, dampingFraction: 1.0)
+    static let backdropCollapseAnimation = Animation.spring(response: 0.44, dampingFraction: 1.0)
 
     /// The curve for a backdrop change, by its direction.
     static func backdropAnimation(expanding: Bool) -> Animation {
@@ -77,11 +77,11 @@ enum TVHomeLayout {
         return fast ? nil : backdropCollapseAnimation
     }
     /// Gliding horizontal strip motion that mimics native Apple TV momentum with fluid deceleration.
-    static let horizontalGlideAnimation = Animation.interactiveSpring(response: 0.44, dampingFraction: 0.94, blendDuration: 0.28)
-    /// Gliding vertical row transition preserving momentum with smooth, bounce-free settle.
-    static let verticalScrollAnimation = Animation.interactiveSpring(response: 0.44, dampingFraction: 0.97, blendDuration: 0.28)
-    /// High-speed vertical tracking curve when holding remote direction buttons or fast swiping.
-    static let fastVerticalScrollAnimation = Animation.interactiveSpring(response: 0.36, dampingFraction: 0.97, blendDuration: 0.24)
+    static let horizontalGlideAnimation = Animation.interactiveSpring(response: 0.58, dampingFraction: 0.96, blendDuration: 0.30)
+    /// Gliding vertical row transition matching the calm, unhurried Apple TV flow.
+    static let verticalScrollAnimation = Animation.interactiveSpring(response: 0.62, dampingFraction: 0.98, blendDuration: 0.32)
+    /// Smooth vertical tracking curve when holding remote direction buttons or fast swiping.
+    static let fastVerticalScrollAnimation = Animation.interactiveSpring(response: 0.48, dampingFraction: 0.98, blendDuration: 0.26)
 }
 
 enum TVLayout {

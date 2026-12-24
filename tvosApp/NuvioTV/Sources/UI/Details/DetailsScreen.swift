@@ -5316,6 +5316,8 @@ struct TvDetailsContent: View {
     /// Details' scroll view and where each lower section starts in it, for moving to the section
     /// focus goes to (tvOS doesn't scroll Details).
     @State private var detailsSectionTops = TVScrollTops()
+    /// Prevents horizontal focus moves within the same section from re-firing vertical scroll animations.
+    @State private var lastScrolledSectionKey: String? = nil
     @State private var isChoosingWatchPartyEpisode = false
     /// Settings → Integrations → AniList: which AniList entry and episode the play target is.
     @State private var aniListTarget: AniListScrobbler.Target?
@@ -6128,9 +6130,6 @@ struct TvDetailsContent: View {
                         onBack: handleDetailsBack,
                         onFocus: {
                             guard focusRestoreAttemptTarget == nil else { return }
-                            if focusedDetailsSection != .cast {
-                                focusedDetailsSection = .cast
-                            }
                             scrollDetails(toKey: "showcase-trailers")
                         }
                     )
@@ -6208,9 +6207,6 @@ struct TvDetailsContent: View {
                         onBack: handleDetailsBack,
                         onFocus: {
                             guard focusRestoreAttemptTarget == nil else { return }
-                            if focusedDetailsSection != .comments {
-                                focusedDetailsSection = .comments
-                            }
                             scrollDetails(toKey: "showcase-ratings")
                         }
                     )
@@ -6227,9 +6223,6 @@ struct TvDetailsContent: View {
                         onBack: handleDetailsBack,
                         onFocus: {
                             guard focusRestoreAttemptTarget == nil else { return }
-                            if focusedDetailsSection != .related {
-                                focusedDetailsSection = .related
-                            }
                             scrollDetails(toKey: "showcase-themes")
                         }
                     )
@@ -7578,6 +7571,8 @@ struct TvDetailsContent: View {
         } else {
             return
         }
+        guard attempt > 0 || lastScrolledSectionKey != key else { return }
+        lastScrolledSectionKey = key
         let moved = detailsSectionTops.move(to: key, margin: section == .actions ? 0 : 120, toTop: section == .actions)
         guard !moved,
               detailsSectionTops.scrollView == nil,
@@ -7593,6 +7588,8 @@ struct TvDetailsContent: View {
     /// Themes, Soundtrack, Sources) using the same render-server Core Animation curve as
     /// horizontal strips, keeping surrounding sections visible above and below.
     private func scrollDetails(toKey key: String) {
+        guard lastScrolledSectionKey != key else { return }
+        lastScrolledSectionKey = key
         detailsSectionTops.move(to: key, margin: 120, toTop: false)
     }
 

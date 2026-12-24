@@ -4,42 +4,43 @@ import SwiftUI
 /// (`IMG_1400`–`IMG_1404`), using native Liquid Glass on tvOS 26 and ultraThinMaterial earlier.
 struct DetailsShowcaseGlassSurface<S: InsettableShape>: ViewModifier {
     var shape: S
-    var tintOpacity: Double = 0.14
+    var tintOpacity: Double = 0.24
     var isFocused: Bool = false
 
     func body(content: Content) -> some View {
-        if #available(tvOS 26.0, *), AppleTVCapability.current.supportsLiquidGlass {
-            if isFocused {
-                content
-                    .background(Color.white.opacity(0.96), in: shape)
-            } else {
-                content
-                    .glassEffect(.regular.tint(Color.black.opacity(Swift.max(tintOpacity, 0.24))), in: shape)
+        // Use a lightweight frosted translucent surface instead of dozens of simultaneous
+        // live `.glassEffect` / `.ultraThinMaterial` blur passes inside a scrolling list,
+        // which causes severe GPU frame drops during vertical scrolling on Apple TV.
+        content
+            .background {
+                if isFocused {
+                    shape.fill(Color.white.opacity(0.96))
+                } else {
+                    shape
+                        .fill(Color.black.opacity(Swift.max(tintOpacity, 0.30)))
+                        .overlay(
+                            shape.fill(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.14), Color.white.opacity(0.04)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                        )
+                }
             }
-        } else {
-            content
-                .background {
-                    if isFocused {
-                        shape.fill(Color.white.opacity(0.96))
-                    } else {
-                        shape
-                            .fill(.ultraThinMaterial)
-                            .overlay(shape.fill(Color.black.opacity(Swift.max(tintOpacity, 0.24))))
-                    }
-                }
-                .overlay {
-                    shape.strokeBorder(
-                        LinearGradient(
-                            colors: isFocused
-                                ? [Color.white.opacity(0.85), Color.white.opacity(0.45)]
-                                : [Color.white.opacity(0.38), Color.white.opacity(0.10), Color.white.opacity(0.22)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: isFocused ? 1.0 : 0.75
-                    )
-                }
-        }
+            .overlay {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: isFocused
+                            ? [Color.white.opacity(0.85), Color.white.opacity(0.45)]
+                            : [Color.white.opacity(0.36), Color.white.opacity(0.10), Color.white.opacity(0.22)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: isFocused ? 1.0 : 0.75
+                )
+            }
     }
 }
 
