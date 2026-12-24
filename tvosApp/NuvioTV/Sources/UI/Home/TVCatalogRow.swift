@@ -537,12 +537,14 @@ enum TVHomeVerticalScroll {
 /// the hero, rows being built).
 enum TVScrollMove {
     static let duration: TimeInterval = 0.52
+    static let verticalDuration: TimeInterval = 0.62
 
     static func move(
         _ scrollView: UIScrollView,
         to target: CGPoint,
         animated: Bool,
-        duration: TimeInterval = TVScrollMove.duration
+        duration: TimeInterval = TVScrollMove.duration,
+        damping: CGFloat = 0.94
     ) {
         let offset = clamped(target, in: scrollView)
         guard animated else {
@@ -552,7 +554,7 @@ enum TVScrollMove {
         UIView.animate(
             withDuration: duration,
             delay: 0,
-            usingSpringWithDamping: 0.94,
+            usingSpringWithDamping: damping,
             initialSpringVelocity: 0,
             options: [.beginFromCurrentState, .allowUserInteraction]
         ) {

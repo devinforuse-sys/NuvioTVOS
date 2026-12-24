@@ -6086,8 +6086,14 @@ struct TvDetailsContent: View {
                             if focusedDetailsSection != .cast {
                                 focusedDetailsSection = .cast
                             }
+                            scrollDetails(toKey: "showcase-trailers")
                         }
                     )
+                    .modifier(TVScrollTopReader(
+                        key: "showcase-trailers",
+                        tops: detailsSectionTops,
+                        space: "tv-details-content"
+                    ))
                 }
             }
             .padding(.top, 30)
@@ -6160,8 +6166,14 @@ struct TvDetailsContent: View {
                             if focusedDetailsSection != .comments {
                                 focusedDetailsSection = .comments
                             }
+                            scrollDetails(toKey: "showcase-ratings")
                         }
                     )
+                    .modifier(TVScrollTopReader(
+                        key: "showcase-ratings",
+                        tops: detailsSectionTops,
+                        space: "tv-details-content"
+                    ))
                 }
 
                 if let keywords = uiState.tmdbExtras?.keywords, !keywords.isEmpty {
@@ -6173,8 +6185,14 @@ struct TvDetailsContent: View {
                             if focusedDetailsSection != .related {
                                 focusedDetailsSection = .related
                             }
+                            scrollDetails(toKey: "showcase-themes")
                         }
                     )
+                    .modifier(TVScrollTopReader(
+                        key: "showcase-themes",
+                        tops: detailsSectionTops,
+                        space: "tv-details-content"
+                    ))
                 }
             }
             .padding(.top, 34)
@@ -6695,12 +6713,15 @@ struct TvDetailsContent: View {
                                             onBack: handleDetailsBack,
                                             onFocus: {
                                                 guard focusRestoreAttemptTarget == nil else { return }
-                                                if focusedDetailsSection != .production {
-                                                    focusedDetailsSection = .production
-                                                }
+                                                scrollDetails(toKey: "showcase-soundtrack")
                                             }
                                         )
                                         .padding(.top, 40)
+                                        .modifier(TVScrollTopReader(
+                                            key: "showcase-soundtrack",
+                                            tops: detailsSectionTops,
+                                            space: "tv-details-content"
+                                        ))
                                     }
 
                                     if let providers = uiState.tmdbExtras?.watchProviders, !providers.isEmpty {
@@ -6721,17 +6742,23 @@ struct TvDetailsContent: View {
                                         onBack: handleDetailsBack,
                                         onFocus: {
                                             guard focusRestoreAttemptTarget == nil else { return }
-                                            if focusedDetailsSection != .production {
-                                                focusedDetailsSection = .production
-                                            }
+                                            scrollDetails(toKey: "showcase-sources")
                                         }
                                     )
                                     .padding(.top, 36)
+                                    .modifier(TVScrollTopReader(
+                                        key: "showcase-sources",
+                                        tops: detailsSectionTops,
+                                        space: "tv-details-content"
+                                    ))
                                 }
                             }
                             }
                             .background {
                                 TVScrollViewFinder(box: detailsSectionTops.scrollBox)
+                                    .frame(width: 1, height: 1)
+                                    .allowsHitTesting(false)
+                                TVScrollLock(locked: true)
                                     .frame(width: 1, height: 1)
                                     .allowsHitTesting(false)
                             }
@@ -6757,8 +6784,7 @@ struct TvDetailsContent: View {
                                 buildLowerSections(upTo: .max)
                             }
                             .onChange(of: focusedDetailsSection) { _, section in
-                                // Let native tvOS focus-driven scrolling handle vertical motion
-                                // smoothly with continuous momentum instead of jumping sections to y = 0.
+                                moveDetails(to: section)
                                 buildSectionBelow(section)
                             }
                             .onChange(of: hasParentalGuide) { _, available in
@@ -6816,8 +6842,8 @@ struct TvDetailsContent: View {
                         }
                     }
                     .opacity(isContentRevealed ? 1 : 0)
-                    .offset(y: isContentRevealed ? 0 : 22)
-                    .scaleEffect(isContentRevealed ? 1.0 : 0.985)
+                    .offset(y: isContentRevealed ? 0 : 12)
+                    .scaleEffect(isContentRevealed ? 1.0 : 0.992)
                     .onAppear {
                         guard !isContentRevealed else { return }
                         // Back to a card (from a person's or a title's page): the content is
@@ -7495,7 +7521,7 @@ struct TvDetailsContent: View {
         } else {
             return
         }
-        let moved = detailsSectionTops.move(to: key, margin: 0, toTop: section == .actions)
+        let moved = detailsSectionTops.move(to: key, margin: section == .actions ? 0 : 120, toTop: section == .actions)
         guard !moved,
               detailsSectionTops.scrollView == nil,
               attempt < 40 else { return }
@@ -7504,6 +7530,13 @@ struct TvDetailsContent: View {
             guard focusedDetailsSection == section else { return }
             moveDetails(to: section, attempt: attempt + 1)
         }
+    }
+
+    /// Smoothly glides Details to one of the showcase sections (Trailers, Ratings & Reviews,
+    /// Themes, Soundtrack, Sources) using the same render-server Core Animation curve as
+    /// horizontal strips, keeping surrounding sections visible above and below.
+    private func scrollDetails(toKey key: String) {
+        detailsSectionTops.move(to: key, margin: 120, toTop: false)
     }
 
     /// Play asked for again while focus is nowhere as Details opens: the first ask can find Play
@@ -8375,9 +8408,7 @@ private struct TvDetailsActionRow: View {
     private var isTVApp: Bool { TVAppHome.isActive(homeLayout) }
 
     var body: some View {
-        // Share one unified Liquid Glass lighting pass across the row while keeping spacing (8)
-        // smaller than the 20pt button gap so each button stays a distinct Apple TV pill.
-        OptionalGlassControlsContainer(enabled: true, spacing: 6) {
+        OptionalGlassControlsContainer(enabled: false, spacing: 6) {
             HStack(spacing: 14) {
                 TvDetailsActionButton(
                     title: playTitle,
@@ -9261,10 +9292,6 @@ private struct TvDetailsActionButton: View {
                 }
             }
             .foregroundColor(foregroundColor)
-            .animation(
-                isTVApp ? .linear(duration: TVAppHeroButtonLook.glyphColourDuration) : nil,
-                value: isFilled
-            )
             .padding(.horizontal, horizontalPadding)
             .frame(minWidth: showsTitle && isPrimary ? mainMinWidth : side, maxWidth: showsTitle ? nil : side, minHeight: side)
             .frame(height: side)
@@ -9275,43 +9302,32 @@ private struct TvDetailsActionButton: View {
                 fill: .white
             ))
             .overlay {
-                if !isFilled {
-                    if #available(tvOS 26.0, *), AppleTVCapability.current.supportsLiquidGlass {
-                        EmptyView()
-                    } else {
-                        Capsule()
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: [Color.white.opacity(0.45), Color.white.opacity(0.12), Color.white.opacity(0.28)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 0.75
-                            )
-                    }
-                }
+                Capsule()
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: isFilled
+                                ? [Color.white.opacity(0.65), Color.white.opacity(0.25)]
+                                : [Color.white.opacity(0.45), Color.white.opacity(0.14), Color.white.opacity(0.28)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.75
+                    )
+                    .opacity(isFilled ? 0.35 : 1.0)
             }
             .shadow(
-                color: .black.opacity(isFocused ? 0.34 : 0.14),
+                color: .black.opacity(isFocused ? 0.34 : 0.16),
                 radius: isFocused ? 18 : 8,
                 y: isFocused ? 8 : 3
             )
-            .animation(
-                isTVApp ? .easeOut(duration: TVAppHeroButtonLook.fillDuration(isFilled: isFilled)) : nil,
-                value: isFilled
-            )
+            .animation(TVMotion.focusSpring, value: isFilled)
         }
         .buttonStyle(TvPlayActionButtonStyle(onHold: longPressAction, didTriggerHold: $didTriggerHold))
         .focused(focus, equals: tag)
         .focusEffectDisabledIfAvailable()
-        .scaleEffect(isFocused ? (isTVApp ? TVAppHeroButtonLook.focusScale(tvAppKind) : 1.08) : 1)
-        // TV App uses the hero buttons' spring in / slow ease out; other layouts keep the row timing.
-        .animation(
-            isTVApp
-                ? TVAppHeroButtonLook.moveAnimation(isFocused: isFocused)
-                : (focusedButtonTitle ? TvDetailsActionRow.focusAnimation : .easeOut(duration: 0.14)),
-            value: isFocused
-        )
+        .scaleEffect(isFocused ? (isPrimary ? 1.06 : 1.09) : 1.0)
+        .offset(y: isFocused ? -2 : 0)
+        .animation(TVMotion.focusSpring, value: isFocused)
         .onChange(of: isFocused) { _, focused in
             if focused { onFocus() }
             didTriggerHold = false
@@ -9365,9 +9381,9 @@ enum DetailsActionButtonLook {
     }
 }
 
-/// The action button's capsule. It stays the same view whether filled or not, so moving focus
-/// resizes and recolours it. `TvDetailsGlassBackground` builds the two looks as different views,
-/// and those fade into each other at their old and new sizes while the row moves.
+/// The action button's capsule. Keeps both its frosted glass backing and its white fill layer
+/// permanently mounted so moving focus smoothly cross-fades opacity without non-animatable
+/// `Glass.identity` <-> `Glass.regular` snaps on tvOS 26.
 struct TvDetailsActionBackground: ViewModifier {
     let filled: Bool
     /// False leaves the button bare until it is filled, like TV App's next-title chevron.
@@ -9378,19 +9394,22 @@ struct TvDetailsActionBackground: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(tvOS 26.0, *), AppleTVCapability.current.supportsLiquidGlass {
-            content
-                .background(fill.opacity(filled ? 0.96 : 0), in: Capsule())
-                .glassEffect(
-                    filled || !glassAtRest
-                        ? Glass.identity
-                        : Glass.regular.tint(Color.white.opacity(0.18)).interactive(),
-                    in: Capsule()
-                )
+            if glassAtRest {
+                content
+                    .background(fill.opacity(filled ? 0.96 : 0), in: Capsule())
+                    .glassEffect(
+                        Glass.regular.tint(Color.black.opacity(0.24)),
+                        in: Capsule()
+                    )
+            } else {
+                content
+                    .background(fill.opacity(filled ? 0.96 : 0), in: Capsule())
+            }
         } else if glassAtRest {
             content
                 .background(fill.opacity(filled ? 0.96 : 0), in: Capsule())
                 .background(.ultraThinMaterial, in: Capsule())
-                .background(Color.white.opacity(filled ? 0 : 0.14), in: Capsule())
+                .background(Color.black.opacity(filled ? 0 : 0.24), in: Capsule())
         } else {
             content
                 .background(fill.opacity(filled ? 0.96 : 0), in: Capsule())
@@ -9453,20 +9472,35 @@ private struct TvDetailsSummary: View {
             }
 
             if let description = meta.description, !description.isEmpty {
-                HStack(alignment: .center, spacing: 16) {
+                HStack(alignment: .center, spacing: 14) {
                     Text(description)
                         .font(.appFont(size: 20, weight: .medium))
-                        .foregroundColor(.white.opacity(0.96))
-                        .lineSpacing(3)
+                        .foregroundColor(.white.opacity(0.98))
+                        .lineSpacing(4)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
-                        .shadow(color: .black.opacity(0.55), radius: 6, y: 2)
-                        .frame(maxWidth: 660, alignment: .leading)
+                        .shadow(color: .black.opacity(0.45), radius: 5, y: 1)
+                        .frame(maxWidth: 620, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background {
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(.ultraThinMaterial)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .fill(Color.black.opacity(0.24))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75)
+                                )
+                        }
 
                     if let onMoreSynopsis {
                         TvDetailsMorePillButton(action: onMoreSynopsis)
                     }
                 }
+                .focusSection()
             }
 
             if !externalRatingBadges.isEmpty {
@@ -9476,8 +9510,8 @@ private struct TvDetailsSummary: View {
             if let creatorLine {
                 Text(creatorLine)
                     .font(.appFont(size: 18, weight: .medium))
-                    .foregroundColor(.white.opacity(contrast.secondaryTextOpacity(0.78)))
-                    .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
+                    .foregroundColor(.white.opacity(contrast.secondaryTextOpacity(0.90)))
+                    .shadow(color: .black.opacity(0.65), radius: 6, y: 2)
                     .lineLimit(1)
             }
         }
@@ -9536,21 +9570,23 @@ private struct TvDetailsSummary: View {
     }
 }
 
-/// Compact frosted translucent glass pill used for metadata items and ratings on Details, matching IMG_1399.
+/// Compact frosted translucent glass pill used for metadata items and ratings on Details,
+/// tinted lightly with adaptive dark frost strictly inside the pill so white text stays razor-sharp
+/// even on bright daylight hero backdrops without adding any dark shade across the image itself.
 private struct TvGlassPillSurface: ViewModifier {
     func body(content: Content) -> some View {
         if #available(tvOS 26.0, *), AppleTVCapability.current.supportsLiquidGlass {
             content
-                .glassEffect(.regular.tint(Color.white.opacity(0.16)), in: Capsule())
+                .glassEffect(.regular.tint(Color.black.opacity(0.28)), in: Capsule())
         } else {
             content
                 .background(.ultraThinMaterial, in: Capsule())
-                .background(Color.white.opacity(0.14), in: Capsule())
+                .background(Color.black.opacity(0.28), in: Capsule())
                 .overlay(
                     Capsule()
                         .strokeBorder(
                             LinearGradient(
-                                colors: [Color.white.opacity(0.42), Color.white.opacity(0.10), Color.white.opacity(0.24)],
+                                colors: [Color.white.opacity(0.46), Color.white.opacity(0.14), Color.white.opacity(0.28)],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             ),
@@ -9567,13 +9603,13 @@ private struct TvGlassMetaPill: View {
     var body: some View {
         Text(text)
             .font(.appFont(size: 18, weight: .semibold))
-            .foregroundColor(.white.opacity(0.96))
+            .foregroundColor(.white.opacity(0.98))
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 14)
             .frame(height: 36)
             .modifier(TvGlassPillSurface())
-            .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+            .shadow(color: .black.opacity(0.20), radius: 6, y: 2)
     }
 }
 
@@ -9586,15 +9622,22 @@ private struct TvDetailsMorePillButton: View {
             Text(L10n.string("details_more", fallback: "More"))
                 .font(.appFont(size: 19, weight: .semibold))
                 .foregroundColor(isFocused ? .black : .white)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 22)
                 .frame(height: 44)
+                .contentShape(Capsule())
                 .modifier(TvDetailsActionBackground(filled: isFocused, fill: .white))
-                .shadow(color: .black.opacity(isFocused ? 0.30 : 0.14), radius: isFocused ? 14 : 6, y: isFocused ? 6 : 2)
+                .overlay {
+                    Capsule()
+                        .strokeBorder(Color.white.opacity(isFocused ? 0.35 : 0.36), lineWidth: 0.75)
+                }
+                .shadow(color: .black.opacity(isFocused ? 0.32 : 0.16), radius: isFocused ? 16 : 6, y: isFocused ? 8 : 2)
         }
         .buttonStyle(PosterCardButtonStyle())
+        .contentShape(Capsule())
         .focused($isFocused)
         .focusEffectDisabledIfAvailable()
         .scaleEffect(isFocused ? 1.07 : 1.0)
+        .offset(y: isFocused ? -2 : 0)
         .animation(TVMotion.focusSpring, value: isFocused)
     }
 }

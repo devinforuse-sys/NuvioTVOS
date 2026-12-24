@@ -187,7 +187,13 @@ final class TVScrollTops {
         let maxY = max(-inset.top, scrollView.contentSize.height + inset.bottom - scrollView.bounds.height)
         // Already there (or going there: the move sets where the scroll ends at once).
         guard abs(current.y - min(max(y, -inset.top), maxY)) >= 1 else { return true }
-        TVScrollMove.move(scrollView, to: CGPoint(x: current.x, y: y), animated: true)
+        TVScrollMove.move(
+            scrollView,
+            to: CGPoint(x: current.x, y: y),
+            animated: true,
+            duration: TVScrollMove.verticalDuration,
+            damping: 0.96
+        )
         return true
     }
 }

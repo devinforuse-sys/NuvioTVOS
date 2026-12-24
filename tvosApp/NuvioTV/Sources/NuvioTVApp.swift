@@ -1738,7 +1738,9 @@ struct ContentView: View {
         } else {
             pendingDetailsPlaybackRequestID = nil
         }
-        activeScreen = .details(id: id, type: type)
+        withAnimation(TVMotion.pageOpen) {
+            activeScreen = .details(id: id, type: type)
+        }
     }
 
     private func collectionContext(
@@ -4063,13 +4065,8 @@ struct ContentView: View {
                 // nothing to refract) — it's only `.disabled` so its cards can't
                 // steal focus, and the menu re-grabs focus if the engine drifts.
                 .opacity(fullScreenOverlayPresented ? 0 : 1)
-                // Going back from Details, Home is there again at once, under Details as it
-                // fades out. Fading in while Details faded out, both were half see-through
-                // midway and the dark background showed through: a blink. (Going in, Details
-                // covers Home at once anyway.)
-                .transaction(value: isDetailsScreenShown) { transaction in
-                    transaction.animation = nil
-                }
+                .scaleEffect(isDetailsScreenShown ? 0.965 : 1.0)
+                .animation(isDetailsScreenShown ? TVMotion.pageOpen : TVMotion.pageClose, value: isDetailsScreenShown)
 
             if case .details(let contentId, let contentType) = activeScreen {
                 detailsScreen(contentId: contentId, contentType: contentType)
